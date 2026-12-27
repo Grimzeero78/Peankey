@@ -78,5 +78,24 @@ document.documentElement.dataset.theme=t;}catch(e){}})();
 <script src="/js/views-landlord.js"></script>
 <script src="/js/views-admin.js"></script>
 <script src="/js/app.js"></script>
+<script>
+// white-screen self-heal: if i18n.js never ran (an old/poisoned service-worker
+// cache served a truncated file, so `t` is missing and the app paints blank),
+// wipe every service worker + cache ONCE and reload — the visitor lands on a
+// clean v6 shell without having to know anything. Runs once per page load.
+window.addEventListener('load', function () {
+  try {
+    if (typeof window.t === 'function' || window.__pkHealed) return;
+    window.__pkHealed = 1;
+    var done = Promise.resolve();
+    if (navigator.serviceWorker) done = navigator.serviceWorker.getRegistrations()
+      .then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); });
+    done.then(function () { if (window.caches) return caches.keys()
+      .then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }); })
+      .then(function () { location.reload(); })
+      .catch(function () {});
+  } catch (e) {}
+});
+</script>
 </body>
 </html>

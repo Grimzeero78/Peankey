@@ -96,7 +96,7 @@ async function viewCreate(id) {
       <button type="button" class="inp country-pick" id="cp-btn" style="display:flex;align-items:center;gap:10px;text-align:left">
         ${L.country ? flagImg(L.country) + '<b style="flex:1">' + esc(L.country) + '</b><span style="display:inline-flex;transform:rotate(90deg);color:var(--ink3)">' + ic('chev') + '</span>' : '<span style="flex:1;color:var(--ink3)">' + esc(t('choose_country_ph')) + '</span><span style="display:inline-flex;transform:rotate(90deg);color:var(--ink3)">' + ic('chev') + '</span>'}
       </button>
-      ${regionsOf(L.country).length ? `<label class="lbl">${esc(t('region_l'))} <span style="font-weight:500">${esc(t('region_note'))}</span></label>
+      ${regionsOf(L.country).length ? `<label class="lbl">${esc(t('region_l'))} <span style="font-weight:500">${esc(t('region_note'))} — ${esc(t('optional_w'))}</span></label>
       <select class="inp" data-k="region">
         <option value="" ${!L.region ? 'selected' : ''}>${esc(t('region_ph'))}</option>
         ${regionsOf(L.country).map(r => `<option value="${esc(r)}" ${L.region === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}
@@ -119,7 +119,9 @@ async function viewCreate(id) {
       ${sel('furnishing', t('furnishing_l'), FURN)}
       ${txt('floor', t('floor_l'), t('floor_ph'), 'number')}
       <p class="hint-t">${esc(t('floor_hint'))}</p>`,
-      check: () => { if ((L.title || '').trim().length < 4) return t('v_title'); if (!L.ptype) return t('v_ptype'); if (!L.country) return t('v_country'); if (regionsOf(L.country).length && !L.region) return t('v_region'); if (!(L.town || '').trim()) return t('v_city'); } },
+      // region is OPTIONAL now — city + country locate the listing; the county
+      // dropdown is a bonus, never a wall between the owner and publishing
+      check: () => { if ((L.title || '').trim().length < 4) return t('v_title'); if (!L.ptype) return t('v_ptype'); if (!L.country) return t('v_country'); if (!(L.town || '').trim()) return t('v_city'); } },
     { t: t('w_location'), html: () => `
       ${txt('area', t('area_l'), t('area_ph'))}
       ${txt('landmark', t('landmark_l'), t('landmark_ph'))}
@@ -194,7 +196,9 @@ async function viewCreate(id) {
       ${countryBlock()}
       ${txt('area', t('area_l'), t('area_ph'))}
       ${pinBlock()}`,
-      check: () => { if ((L.title || '').trim().length < 4) return t('v_title'); if (!L.ptype) return t('v_ptype'); if (!(L.landSize || '').trim()) return t('v_land_size'); if (!L.country) return t('v_country'); if (regionsOf(L.country).length && !L.region) return t('v_region'); if (!(L.town || '').trim()) return t('v_city'); } },
+      // land posts FAST: county/region stays optional — only title, type, size,
+      // country and city are needed (map pin optional on this same screen)
+      check: () => { if ((L.title || '').trim().length < 4) return t('v_title'); if (!L.ptype) return t('v_ptype'); if (!(L.landSize || '').trim()) return t('v_land_size'); if (!L.country) return t('v_country'); if (!(L.town || '').trim()) return t('v_city'); } },
     { t: t('w_land_price'), html: () => `
       ${txt('rent', t('price_l') + (L.country ? ' (' + (curSym(L.country) || curCode(L.country)) + ' — ' + esc(L.country) + ')' : ''), '500000', 'number')}
       <p class="hint-t">${esc(t('land_price_hint'))}</p>
