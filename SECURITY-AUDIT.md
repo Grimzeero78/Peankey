@@ -1,9 +1,16 @@
 # Peankey (Global) — White-Hat Security Audit & Capacity Report
 
-**Date:** 7 Nov 2026 · **Scope:** full API (`functions/api/[[route]].js`), client JS, headers, auth flows, live D1 `peankey-db`
-**Method:** manual code review + automated attack suite (`scripts/whitehat_test.mjs`, 87 assertions) against a live local instance of the global build.
+**Date:** 27 Dec 2026 (land edition) · **Scope:** full API (`functions/api/[[route]].js`), client JS, headers, auth flows
+**Method:** manual code review + automated attack suite (`scripts/whitehat_test.mjs`, 93 assertions) against a local instance of the land build.
 
-**Result: 87 / 87 PASSED.** (82 baseline + 5 password-policy assertions) All attempted attacks were blocked or rendered harmless.
+**Result: 93 / 93 PASSED.** All attempted attacks were blocked or rendered harmless.
+
+## Land edition additions (27 Dec 2026)
+
+- **LAND SELLER role** (`SELLER`): registration only accepts `SEEKER | LANDLORD | SELLER` — a `role: "ADMIN"` (or object) in `/api/register` is silently demoted to `SEEKER`. Sellers share the landlord permission surface (post/edit/boost/verify) and nothing more: admin endpoints stay 403. Suspended sellers cannot post land; reinstatement restores posting.
+- **Land listing hardening**: `kind` is whitelisted to `house | land` before it ever reaches the DB (anything else becomes `house`); `landSize` capped at 40 chars, `landDocs` at 60; land without a size is rejected; `units` forced to 1 and `period` to `One-off (sale)` so no house-only surface can render junk on a land listing. IDOR on land listings (edit/toggle/boost/hide/delete by another poster) all 404.
+- **Boost targeting on land**: Kenya land boosts follow the same M-Pesa pending-approval flow; boosts stay inside the boosted listing's country.
+- **Upload filter unchanged**: evil photo entries (`data:text/html`, raw SVG, `javascript:`) are silently dropped and the 3-valid-photo minimum applies to what REMAINS, so an evil+2 payload cannot publish.
 
 ## 0. Launch integrity — real platform, zero demo data
 
