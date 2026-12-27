@@ -179,7 +179,7 @@ async function viewCreate(id) {
       <input type="file" id="w-file" accept="image/*" multiple hidden>
       <p class="hint-t" style="margin-top:8px">${esc(t('photos_hint'))}</p>
       <div class="sec-block" style="margin-top:14px"><h3>${esc(t('review_t'))}</h3><div id="w-review"></div></div>`,
-      check: () => { if (L.photos.length < 3) return t('v_photos'); } },
+      check: () => { if (L.photos.length < 1) return t('v_photos'); } },
   ];
 
   // ================= LAND steps (3) — fast, sale-only questions =================

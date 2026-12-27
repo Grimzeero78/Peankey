@@ -696,7 +696,7 @@ export async function onRequest(context) {
         if (!v.town) return bad('Enter the city');
         if (v.kind === 'land' && !v.landSize) return bad('Enter the size of the land (e.g. 0.5 acres)');
         const photos = Array.isArray(b.photos) ? b.photos.filter(x => isImg(x)) : [];
-        if (photos.length < 3) return bad('Add at least 3 photos');
+        if (photos.length < 1) return bad('Add at least 1 photo');
         if (photos.length > 8) return bad('Maximum 8 photos');
         const thumbsIn = Array.isArray(b.thumbs) ? b.thumbs : [];
         // posting is OPEN (owner decision: the free "2" is a boost allowance, not a
@@ -751,7 +751,7 @@ export async function onRequest(context) {
         }
         if (Array.isArray(b.photos)) {
           const photos = b.photos.filter(x => isImg(x));
-          if (photos.length < 3) return bad('Keep at least 3 photos');
+          if (photos.length < 1) return bad('Keep at least 1 photo');
           if (photos.length > 8) return bad('Maximum 8 photos');
           const thumbsIn = Array.isArray(b.thumbs) ? b.thumbs : [];
           await env.DB.prepare('DELETE FROM photos WHERE listingId = ?').bind(id).run();
