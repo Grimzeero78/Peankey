@@ -497,7 +497,9 @@ export async function onRequest(context) {
     // Cloudflare stamps request.cf.country (ISO-3166 alpha-2) at the edge — no cookies,
     // no browser geo permission. Public + instant: the frontend calls it once per boot
     // and the wordmark becomes Peankey KE / Peankey UG / Peankey US … everywhere.
-    if (p0 === 'geo' && method === 'GET') {
+    // NOTE: bare /geo only — /geo/gmresolve (the Google link resolver below) must
+    // not be swallowed by this handler
+    if (p0 === 'geo' && !seg[1] && method === 'GET') {
       return ok({ country: (request.cf && request.cf.country) || null });
     }
 
