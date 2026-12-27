@@ -1,9 +1,16 @@
 # Peankey (Global) — White-Hat Security Audit & Capacity Report
 
-**Date:** 27 Dec 2026 (land edition) · **Scope:** full API (`functions/api/[[route]].js`), client JS, headers, auth flows
-**Method:** manual code review + automated attack suite (`scripts/whitehat_test.mjs`, 93 assertions) against a local instance of the land build.
+**Date:** 27 Dec 2026 (land edition + live D1 edition) · **Scope:** full API (`functions/api/[[route]].js`), client JS, headers, auth flows
+**Method:** manual code review + automated attack suite (`scripts/whitehat_test.mjs`, 93 assertions) against a local instance of the land build, plus a **live production run** (`scripts` in the workspace root, 66/66 assertions) against `peankey.pages.dev` with the real D1 database attached.
 
-**Result: 93 / 93 PASSED.** All attempted attacks were blocked or rendered harmless.
+**Result: 93 / 93 local PASSED · 66 / 66 live PASSED.** All attempted attacks were blocked or rendered harmless.
+
+## Live D1 edition additions (27 Dec 2026, production)
+
+- **D1 binding wired via `wrangler.toml`** (`database_id` pasted from the dashboard) — the dashboard "Add binding" button is disabled for config-managed Pages projects, so the binding ships in the repo config and is applied on every `wrangler pages deploy`. Schema v10 auto-built on the first API hit.
+- **Free-plan model changed (owner decision)**: posting is **uncapped** (was 2 listings / 5 verified); the free "2" is now a **boost allowance** — every user gets 2 free boosts (marked `boosts.free = 1`), even on Kenya listings; after that Kenya boosts cost KES 200 via the paybill/admin-confirm flow (abroad stays free). A light anti-spam guard (10 posts/hour/user) replaced the plan cap.
+- **Live white-hat results (66/66)**: no posting cap regression; free-boost allowance counts exactly (2 marked free, `freeLeft` correct, Uganda boosts don't consume it); M-Pesa code replay blocked; hidden listings can't be boosted; SQLi (login/search/bearer token) inert; XSS payload stored as data and round-trips (frontend escapes); SVG/URL photos rejected; IDOR blocked across listings/chats/settings; tokens die on logout; settings GET leaks only paybill keys; register rate limit returns 429.
+- **Live UI/usability results**: register shows all 3 roles (Renter / Landlord / Land seller); first-opening country grid renders as wrapped popular-countries chips + searchable globe picker (no overflow, filter works); the create wizard asks house-or-land first and reshapes (8 house steps vs 6 land steps with land-only fields); the boost page shows the free card while allowance remains, then the KES 200 paybill steps; publish → detail → boost → My listings all verified in a real browser.
 
 ## Land edition additions (27 Dec 2026)
 

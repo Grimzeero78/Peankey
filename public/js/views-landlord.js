@@ -183,6 +183,10 @@ async function viewBoost(id) {
   const kenya = l.country === 'Kenya';
   const mine = await api('/my/boosts');
   const pending = (mine.ok && mine.items || []).find(b => b.listingId === l.id && b.status === 'PENDING');
+  // free-boost allowance: every user's first 2 boosts are free (even Kenya listings).
+  // If the count can't be loaded, fall back to the paid flow so nothing is given away by mistake.
+  const freeLeft = mine.ok && typeof mine.freeLeft === 'number' ? mine.freeLeft : 0;
+  const freeBoost = !kenya || freeLeft > 0;
   const paybill = state.settings.paybill_number || '0143374333';
   const payname = state.settings.paybill_name || 'Isaac Bridget';
 
@@ -194,7 +198,7 @@ async function viewBoost(id) {
     <div class="sec-block">
       <h3>${esc(t('boost_what_t'))}</h3>
       <p class="hint-t" style="margin-bottom:12px">${t('boost_what_d').replace(/\{c\}/g, esc(l.country || t('your_country'))).replace('{n}', BOOST.days)}</p>
-      ${kenya ? `
+      ${kenya && !freeBoost ? `
       <h3>${esc(t('boost_pay_t').replace('{a}', BOOST.amountKes).replace('{n}', BOOST.days))}</h3>
       <div class="steps3" style="margin-top:10px">
         <div class="stepcard"><div class="step-n">1</div><div><h3>${esc(t('boost_pay_s1_t'))}</h3><p>${esc(t('boost_pay_s1_d'))}</p></div></div>
@@ -209,7 +213,7 @@ async function viewBoost(id) {
       <p class="hint-t" style="margin-top:10px">${t('boost_pay_where').replace('{nm}', esc(payname))}</p>
       ` : `
       <h3>${esc(t('boost_free_t'))}</h3>
-      <p class="hint-t" style="margin-bottom:14px">${esc(t('boost_free_d'))}</p>
+      <p class="hint-t" style="margin-bottom:14px">${esc(t(kenya ? 'free_left_d' : 'boost_free_d'))}</p>
       <button class="btn btn-primary btn-block" id="bs-go">${ic('bolt')} ${esc(t('boost_btn').replace('{n}', BOOST.days))}</button>
       `}
       <p class="hint-t" style="margin-top:10px">${esc(t('boost_safety'))}</p>
@@ -220,7 +224,7 @@ async function viewBoost(id) {
   if (go) go.onclick = async () => {
     go.disabled = true;
     let body = {};
-    if (kenya) {
+    if (kenya && !freeBoost) {
       body = {
         mpesaCode: (v.querySelector('#bs-code').value || '').trim().toUpperCase(),
         senderName: (v.querySelector('#bs-name').value || '').trim(),
@@ -233,7 +237,7 @@ async function viewBoost(id) {
     }
     const res = await api('/listings/' + id + '/boost', { body });
     if (res.ok) {
-      toast((res.pending || kenya) ? t('boost_sent_toast') : t('boost_active').replace('{n}', BOOST.days));
+      toast(res.pending ? t('boost_sent_toast') : t('boost_active').replace('{n}', BOOST.days));
       viewBoost(id);
     }
     else { toast(res.error, true); go.disabled = false; }

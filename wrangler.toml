@@ -2,14 +2,11 @@ name = "peankey"
 compatibility_date = "2024-09-23"
 pages_build_output_dir = "public"
 
-# D1 BINDING (2 ways — either works, the app needs no other setup):
-#   A. Cloudflare dashboard: Workers & Pages > Peankey project > Settings > Bindings
-#      (or "Functions") > Add binding > D1: variable name = DB, database = peankey-db.
-#      Save + Deploy. Done — the schema builds itself on the first API hit.
-#   B. Paste the database UUID below (dashboard > D1 > peankey-db > copy ID), then:
-#      npx wrangler pages deploy --project-name=peankey --commit-dirty=true
-# Local dev works without it: npx wrangler pages dev public --d1 DB
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "peankey-db"
-# database_id = "PASTE-PEANKEY-DB-UUID-HERE"
+# D1 binding — wired here because the dashboard "Add binding" button stays
+# disabled once a project is deployed with a wrangler.toml (config-managed).
+# The schema builds itself on the first API hit (functions/api/[[route]].js).
+# Local dev: npx wrangler pages dev public --d1 DB
+[[d1_databases]]
+binding = "DB"
+database_name = "peankey-db"
+database_id = "90429295-e8e6-413d-aae0-811d33610fca"

@@ -259,7 +259,11 @@ INSERT OR IGNORE INTO settings (key, value) VALUES ('paybill_name','Isaac Bridge
 `;
 
 let schemaReady = null;
-const SCHEMA_VER = '9';
+const SCHEMA_VER = '10';
+// owner decision: the free-plan "2" is a BOOST allowance, not a posting cap —
+// landlords/sellers post as many listings as they like; every user gets
+// FREE_BOOSTS free boosts (after that Kenya boosts cost KES 200, abroad stays free)
+const FREE_BOOSTS = 2;
 
 async function ensureSchema(env) {
   if (!schemaReady) {
@@ -333,6 +337,13 @@ async function ensureSchema(env) {
         try { await env.DB.prepare("ALTER TABLE listings ADD COLUMN kind TEXT NOT NULL DEFAULT 'house'").run(); } catch (e) { /* column already exists */ }
         try { await env.DB.prepare("ALTER TABLE listings ADD COLUMN landSize TEXT NOT NULL DEFAULT ''").run(); } catch (e) { /* column already exists */ }
         try { await env.DB.prepare("ALTER TABLE listings ADD COLUMN landDocs TEXT NOT NULL DEFAULT ''").run(); } catch (e) { /* column already exists */ }
+      }
+      if (ver < 10) {
+        // v10 — free boosts: the "free plan" is no longer a listing cap (posting is
+        //   open); every user gets FREE_BOOSTS free boosts. boosts.free = 1 marks a
+        //   boost that consumed one of that allowance. Kenya boosts after the free
+        //   ones go through the KES 200 paybill flow as before.
+        try { await env.DB.prepare('ALTER TABLE boosts ADD COLUMN free INTEGER NOT NULL DEFAULT 0').run(); } catch (e) { /* column already exists */ }
       }
       await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('schema_ver','" + SCHEMA_VER + "')").run();
     })().catch(e => { schemaReady = null; throw e; });
@@ -683,11 +694,9 @@ export async function onRequest(context) {
         if (photos.length < 3) return bad('Add at least 3 photos');
         if (photos.length > 8) return bad('Maximum 8 photos');
         const thumbsIn = Array.isArray(b.thumbs) ? b.thumbs : [];
-        const cnt = (await env.DB.prepare("SELECT COUNT(*) AS n FROM listings WHERE ownerId = ? AND status != 'REMOVED'").bind(u.id).first()).n;
-        const limit = u.verify_status === 'APPROVED' ? 5 : 2;
-        if (cnt >= limit) return bad(u.verify_status === 'APPROVED'
-          ? 'You have reached the 5-listing limit. Contact support to add more.'
-          : 'Free plan: 2 listings. Get verified in your Profile to post up to 5.');
+        // posting is OPEN (owner decision: the free "2" is a boost allowance, not a
+        // posting cap) — this is only an anti-spam guard, not a plan limit
+        if (!rateLimit('post:' + u.id, 10, 3600_000)) return tooMany();
         const now = Date.now();
         if (v.kind === 'land') {
           // land has no units/baths/furnishing — neutral defaults so no house-only
@@ -833,31 +842,49 @@ export async function onRequest(context) {
         if (own.hidden) return bad('Show this listing first — renters cannot see it while it is hidden');
         if (!rateLimit('boost:' + u.id, 5, 3600_000)) return tooMany();
         const until = Date.now() + 30 * DAY;
-        if (own.country === 'Kenya') {
-          const pend = await env.DB.prepare("SELECT id FROM boosts WHERE listingId = ? AND status = 'PENDING'").bind(id).first();
-          if (pend) return bad('You already have a boost awaiting confirmation');
-          const b = await json_();
-          // the landlord must leave a trail: the M-Pesa code OR the name the money
-          // came from — otherwise the admin has nothing to match the KES 200 against
-          const code = S(b.mpesaCode).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 15);
-          const sname = S(b.senderName).slice(0, 60);
-          if (!code && !sname) return bad('Add the M-Pesa confirmation code or the name you sent from');
-          // one payment code can only ever back ONE boost — stops the same
-          // confirmation code being replayed to boost a whole estate
-          if (code) {
-            const dup = await env.DB.prepare('SELECT id FROM boosts WHERE mpesaCode = ?').bind(code).first();
-            if (dup) return bad('That M-Pesa code was already used for another boost');
+        // free allowance: every user gets FREE_BOOSTS free boosts — even on Kenya
+        // listings. Used ones are marked boosts.free = 1; declined/rejected
+        // submissions never consume it.
+        const freeUsed = (await env.DB.prepare('SELECT COUNT(*) AS n FROM boosts WHERE userId = ? AND free = 1').bind(u.id).first()).n;
+        const freeLeft = Math.max(0, FREE_BOOSTS - freeUsed);
+        if (own.country !== 'Kenya' || freeLeft > 0) {
+          const isFreeKenya = own.country === 'Kenya';
+          if (isFreeKenya) {
+            // a free-allowance Kenya boost goes live instantly, marked free = 1
+            const pend = await env.DB.prepare("SELECT id FROM boosts WHERE listingId = ? AND status = 'PENDING'").bind(id).first();
+            if (pend) return bad('You already have a boost awaiting confirmation');
+            await env.DB.batch([
+              env.DB.prepare("INSERT INTO boosts (listingId, userId, town, status, until, free, createdAt) VALUES (?,?,?,'ACTIVE',?,1,?)")
+                .bind(id, u.id, S(own.town), until, Date.now()),
+              env.DB.prepare('UPDATE listings SET boostedUntil = ? WHERE id = ?').bind(until, id),
+            ]);
+            return ok({ until, freeUsed: freeUsed + 1 });
           }
-          await env.DB.prepare("INSERT INTO boosts (listingId, userId, town, status, mpesaCode, senderName, createdAt) VALUES (?,?,?,'PENDING',?,?,?)")
-            .bind(id, u.id, S(own.town), code, sname, Date.now()).run();
-          return ok({ pending: true });
+          await env.DB.batch([
+            env.DB.prepare("INSERT INTO boosts (listingId, userId, town, status, until, createdAt) VALUES (?,?,?,?,?,?)")
+              .bind(id, u.id, S(own.town), 'ACTIVE', until, Date.now()),
+            env.DB.prepare('UPDATE listings SET boostedUntil = ? WHERE id = ?').bind(until, id),
+          ]);
+          return ok({ until });
         }
-        await env.DB.batch([
-          env.DB.prepare('INSERT INTO boosts (listingId, userId, town, status, until, createdAt) VALUES (?,?,?,?,?,?)')
-            .bind(id, u.id, S(own.town), 'ACTIVE', until, Date.now()),
-          env.DB.prepare('UPDATE listings SET boostedUntil = ? WHERE id = ?').bind(until, id),
-        ]);
-        return ok({ until });
+        // Kenya listing, free allowance used up → KES 200 paybill flow (admin confirms)
+        const pend = await env.DB.prepare("SELECT id FROM boosts WHERE listingId = ? AND status = 'PENDING'").bind(id).first();
+        if (pend) return bad('You already have a boost awaiting confirmation');
+        const b = await json_();
+        // the landlord must leave a trail: the M-Pesa code OR the name the money
+        // came from — otherwise the admin has nothing to match the KES 200 against
+        const code = S(b.mpesaCode).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 15);
+        const sname = S(b.senderName).slice(0, 60);
+        if (!code && !sname) return bad('Add the M-Pesa confirmation code or the name you sent from');
+        // one payment code can only ever back ONE boost — stops the same
+        // confirmation code being replayed to boost a whole estate
+        if (code) {
+          const dup = await env.DB.prepare('SELECT id FROM boosts WHERE mpesaCode = ?').bind(code).first();
+          if (dup) return bad('That M-Pesa code was already used for another boost');
+        }
+        await env.DB.prepare("INSERT INTO boosts (listingId, userId, town, status, mpesaCode, senderName, createdAt) VALUES (?,?,?,'PENDING',?,?,?)")
+          .bind(id, u.id, S(own.town), code, sname, Date.now()).run();
+        return ok({ pending: true });
       }
       // browse/search
       if (!seg[1] && method === 'GET') {
@@ -887,7 +914,8 @@ export async function onRequest(context) {
         const rows = (await env.DB.prepare(
           `SELECT b.*, l.title FROM boosts b JOIN listings l ON l.id = b.listingId
            WHERE b.userId = ? ORDER BY b.createdAt DESC LIMIT 20`).bind(u.id).all()).results || [];
-        return ok({ items: rows });
+        const freeUsed = (await env.DB.prepare('SELECT COUNT(*) AS n FROM boosts WHERE userId = ? AND free = 1').bind(u.id).first()).n;
+        return ok({ items: rows, freeLeft: Math.max(0, FREE_BOOSTS - freeUsed) });
       }
     }
 
