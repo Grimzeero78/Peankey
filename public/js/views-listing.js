@@ -28,8 +28,9 @@ async function viewListing(id) {
   const dl = distLabel(l);
   const vac = vacInfo(l); // vacancy — shown big and clear, never as a tiny tag
   const land = l.kind === 'land';
-  const gmapsLink = coords ? `https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lng}` : null;
-  const dirLink = coords ? `https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lng}` : null;
+  const gmapsLink = coords ? gmapsUrl(l.lat, l.lng) : null;
+  const dirLink = coords ? gmapsDir(l.lat, l.lng) : null;
+  const lsec = parseSecurity(l.security);
   const contactNum = l.contactPhone || l.ownerPhone || '';
   const kv = (k, val) => val ? `<div class="kv"><span class="k">${k}</span><span class="v">${val}</span></div>` : '';
   const y = v2 => v2 === 'Yes' ? v2 : esc(v2);
@@ -75,7 +76,6 @@ async function viewListing(id) {
         ${land ? `
         <div class="dcell"><div class="k">${esc(t('land_size_l'))}</div><div class="v">${esc(l.landSize || t('not_specified'))}</div></div>
         <div class="dcell"><div class="k">${esc(t('land_docs_l'))}</div><div class="v">${esc(tv(l.landDocs) || t('not_specified'))}</div></div>
-        <div class="dcell"><div class="k">${esc(t('land_fenced_q'))}</div><div class="v">${parseSecurity(l.security).includes('Fenced') ? t('yes_b') : t('no_b')}</div></div>
         ` : `
         <div class="dcell"><div class="k">${esc(t('units_l'))}</div><div class="v">${l.units}</div></div>
         <div class="dcell"><div class="k">${esc(t('vacant_now'))}</div><div class="v">${vac.full ? t('vac_zero') : (vac.u > 1 ? vac.v + ' / ' + vac.u : t('vac_this'))}</div></div>
@@ -88,13 +88,23 @@ async function viewListing(id) {
 
       <div class="sec-block"><h3>${esc(t('location_t'))}</h3>
         ${coords ? `
-        <div id="lmap" style="height:300px"></div>
-        <p class="hint-t" style="margin-top:7px">${esc(t('location_hint'))}</p>
+        <a class="gm-shot" target="_blank" rel="noopener" href="${gmapsLink}" style="display:block;position:relative;overflow:hidden;border-radius:14px;height:230px;border:1px solid var(--line);background:var(--panel)">
+          ${staticMapHTML(l.lat, l.lng, { zoom: land ? 16 : 17 })}
+        </a>
+        <p class="hint-t" style="margin-top:7px">${esc(t('loc_card_d'))}</p>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
           <a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="${gmapsLink}">${ic('pin')} ${esc(t('open_gmaps'))}</a>
           <a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="${dirLink}">${ic('send')} ${esc(t('directions'))}</a>
         </div>` : `<p class="hint-t">${esc(t('no_pin_yet'))}</p>`}
       </div>
+
+      ${land ? `<div class="sec-block"><h3>${esc(t('w_land_plot'))}</h3>
+        ${kv(t('land_water_l'), esc(tv(l.water)))}
+        ${kv(t('land_elec_l'), esc(tv(l.elec)))}
+        ${kv(t('road_l'), esc(tv(l.road)))}
+        ${kv(t('land_fenced_q'), lsec.includes('Fenced') ? esc(t('yes_b')) : esc(t('no_b')))}
+        ${kv(t('gated_q'), lsec.includes('Gated') ? esc(t('yes_b')) : esc(t('no_b')))}
+      </div>` : ''}
 
       ${land ? '' : `<div class="sec-block"><h3>${esc(t('utilities_t'))}</h3>
         ${kv(t('water_l'), esc(tv(l.water)) + (l.waterCost && l.water !== 'Included in rent' ? ' · ' + esc(l.waterCost) : ''))}
@@ -120,7 +130,7 @@ async function viewListing(id) {
 
       <div class="sec-block"><h3>${esc(t('sec_t'))}</h3>
         <div class="chips" style="margin-bottom:10px">
-          ${(parseSecurity(l.security).length ? parseSecurity(l.security) : [t('not_specified')]).map(s => `<span class="chip" style="pointer-events:none">${esc(tv(s))}</span>`).join('')}
+          ${(lsec.length ? lsec : [t('not_specified')]).map(s => `<span class="chip" style="pointer-events:none">${esc(tv(s))}</span>`).join('')}
         </div>
         ${kv(t('pref_tenants'), esc(l.tenantPref ? tv(l.tenantPref) : t('anyone')))}
         ${kv(t('pets_l'), y(l.pets))}
@@ -182,23 +192,6 @@ async function viewListing(id) {
   }
 
   v.querySelectorAll('.gallery img, .gal-thumbs img').forEach(el => { el.style.cursor = 'zoom-in'; });
-
-  // location map — the SAME Google map the landlord pinned the spot on in the
-  // create/edit wizard, so what students see is exactly what was pinned.
-  if (coords) {
-    const el = document.getElementById('lmap');
-    if (el) {
-      loadLeaflet().then(() => {
-        const m = makeMap(el, { lat: l.lat, lng: l.lng, zoom: 17, zoomMin: 10, mode: 'page' });
-        L.marker([l.lat, l.lng], { icon: redPinIcon(false), keyboard: false }).addTo(m.map)
-          .bindPopup(`<b>${esc(l.title)}</b><br><span style="color:var(--ink2)">${esc(l.area)}${l.landmark ? ' · ' + esc(l.landmark) : ''}</span>`);
-        setTimeout(() => m.map.invalidateSize(), 60);
-        onLeave(() => { try { m.destroy(); } catch (e) {} });
-      }).catch(() => {
-        el.innerHTML = `<div class="gm-err"><div><b>${esc(t('map_fail_t'))}</b><br><span style="margin-top:6px;display:inline-block">${esc(t('map_fail_d'))}</span></div></div>`;
-      });
-    }
-  }
 
   // actions
   v.querySelector('#btn-fav').onclick = async () => {

@@ -1,6 +1,6 @@
 // Peankey — create/edit listing wizard (houses AND land)
 const LBLANK = () => ({
-  kind: 'house', title: '', ptype: 'Studio', landSize: '', landDocs: 'Title deed', fenced: 'No',
+  kind: 'house', title: '', ptype: 'Studio', landSize: '', landDocs: 'Title deed', fenced: 'No', gated: 'No',
   units: 1, furnishing: 'Unfurnished', floor: 'Ground',
   country: '', region: '', town: '', area: '', landmark: '', lat: null, lng: null, road: 'Paved / tarmac',
   rent: '', period: 'Per Month', deposit: '', fees: 'None', negotiable: false, terms: '',
@@ -33,6 +33,8 @@ async function viewCreate(id) {
       photos: (r.photos || []).map(p => p.url), thumbs: (r.photos || []).map(p => p.thumb || '') };
     if (L.kind !== 'land') L.kind = 'house';
     else L.fenced = (Array.isArray(L.security) && L.security.includes('Fenced')) ? 'Yes' : 'No'; // fenced rides in the security JSON column — no extra table surgery
+    // gated rides in the security JSON too (same trick as fenced — no new column)
+    L.gated = (Array.isArray(L.security) && L.security.includes('Gated')) ? 'Yes' : 'No';
     // normalize pre-v3 wording into the new nationwide fields (bath = count, ensuite/kitchen = Yes/No)
     if (L.kitchen === 'Own') L.kitchen = 'Yes';
     if (L.bath === 'Ensuite (own)') { L.ensuite = 'Yes'; L.bath = '1'; }
@@ -40,7 +42,6 @@ async function viewCreate(id) {
     editingId = id;
   }
   let step = 0;
-  let pickMap = null; // leaflet instance is destroyed before the wizard re-renders the step
 
   const yesNo = (k, label) => `
     <label class="lbl">${label}</label>
@@ -52,6 +53,15 @@ async function viewCreate(id) {
   const txt = (k, label, ph, type = 'text') => `
     <label class="lbl">${label}</label>
     <input class="inp" data-k="${k}" type="${type}" ${type === 'number' ? 'min="0"' : ''} placeholder="${esc(ph || '')}" value="${esc(L[k] == null ? '' : L[k])}">`;
+  // land selects show an honest "Not specified" option while the seller has not
+  // picked a value — a select that silently adopts its first option would LIE
+  // about the plot (old listings edited after the update stay blank until picked)
+  const selLand = (k, label, opts) => `
+    <label class="lbl">${label}</label>
+    <select class="inp" data-k="${k}">
+      ${!L[k] ? `<option value="" selected>${esc(t('not_specified'))}</option>` : ''}
+      ${opts.map(o => `<option value="${esc(o)}" ${L[k] === o ? 'selected' : ''}>${esc(tv(o))}</option>`).join('')}
+    </select>`;
 
   // ---- kind picker: a house to rent, or land for sale. Two big cards — the
   // wizard reshapes itself the moment you tap one ----
@@ -70,25 +80,24 @@ async function viewCreate(id) {
       </button>
     </div>`;
 
-  // ---- the optional exact-spot map (shared by the house location step and the
-  // land basics step) — pin by tapping, searching or GPS, or skip it entirely ----
+  // ---- the optional exact-spot block (shared by the house location step and the
+  // land basics step). No in-app map: the seller pins the spot in the REAL Google
+  // Maps app, pastes the share link, and a map card that opens Google Maps appears.
+  // Standing on the plot? "Use my current location" pins it in one tap. ----
   const pinBlock = () => `
       <div class="sec-block" style="margin-top:14px;padding:13px">
-        <h3 style="font-size:14.5px">${ic('pin')} ${esc(t('pin_exact_t'))}</h3>
-        <p class="hint-t">${t('pin_exact_d')}</p>
-        <div id="pick-map" style="margin-top:10px;height:300px"></div>
-        <div style="display:flex;gap:8px;margin-top:10px">
-          <input class="inp" id="pick-q" placeholder="${esc(t('pick_q_ph').replace('{t}', L.town || 'Dubai'))}" autocomplete="off">
-          <button class="btn btn-outline btn-sm" id="pick-go" type="button" style="flex:none">${ic('search')} ${esc(t('search_b'))}</button>
-        </div>
+        <h3 style="font-size:14.5px">${ic('pin')} ${esc(t('gm_t'))}</h3>
+        <p class="hint-t">${t('gm_d')}</p>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-          <button class="btn btn-outline btn-sm" id="pick-gps" type="button">${ic('pin')} ${esc(t('use_loc_cur'))}</button>
+          <button class="btn btn-outline btn-sm" id="gm-open" type="button">${ic('pin')} ${esc(t('gm_open'))}</button>
+          <button class="btn btn-outline btn-sm" id="pick-gps" type="button">${ic('search')} ${esc(t('use_loc_cur'))}</button>
         </div>
-        <div style="display:flex;gap:8px;margin-top:8px">
-          <input class="inp" id="pick-lat" placeholder="${esc(t('opt_lat'))}" value="${L.lat ?? ''}">
-          <input class="inp" id="pick-lng" placeholder="${esc(t('opt_lng'))}" value="${L.lng ?? ''}">
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <input class="inp" id="gm-link" placeholder="${esc(t('gm_link_ph'))}" autocomplete="off" inputmode="url">
+          <button class="btn btn-primary btn-sm" id="gm-use" type="button" style="flex:none">${esc(t('gm_use_b'))}</button>
         </div>
         <p class="hint-t" id="pick-walk" style="margin-top:8px"></p>
+        <div id="gm-preview" style="margin-top:4px"></div>
       </div>`;
 
   const countryBlock = () => `
@@ -182,10 +191,11 @@ async function viewCreate(id) {
       check: () => { if (L.photos.length < 1) return t('v_photos'); } },
   ];
 
-  // ================= LAND steps (3) — fast, sale-only questions =================
-  // Owner rule: posting land must be FAST. No rent-flavoured fields at all (no
-  // available-from, no water/electricity schedules, no terms textarea) — just
-  // what & where → price & papers → photos. The optional map pin lives on the
+  // ================= LAND steps (4) — fast, sale-only questions =================
+  // Owner rule: posting land must be FAST and must answer exactly what a land
+  // buyer asks first — is there water, electricity, a fence, a road, a gate —
+  // plus price & papers. No rent-flavoured fields anywhere (the negotiable
+  // checkbox says PRICE, never rent). The optional Google-Maps pin lives on the
   // first screen so a seller who wants it never hunts for it.
   const LAND_STEPS = [
     { t: t('w_land_basics'), html: () => `
@@ -199,12 +209,19 @@ async function viewCreate(id) {
       // land posts FAST: county/region stays optional — only title, type, size,
       // country and city are needed (map pin optional on this same screen)
       check: () => { if ((L.title || '').trim().length < 4) return t('v_title'); if (!L.ptype) return t('v_ptype'); if (!(L.landSize || '').trim()) return t('v_land_size'); if (!L.country) return t('v_country'); if (!(L.town || '').trim()) return t('v_city'); } },
+    { t: t('w_land_plot'), html: () => `
+      ${selLand('water', t('land_water_l'), LAND_WATER)}
+      <p class="hint-t">${esc(t('land_water_hint'))}</p>
+      ${selLand('elec', t('land_elec_l'), LAND_ELEC)}
+      <p class="hint-t">${esc(t('land_elec_hint'))}</p>
+      ${selLand('road', t('road_l'), LAND_ROADS)}
+      ${yesNo('fenced', t('land_fenced_q'))}
+      ${yesNo('gated', t('gated_q'))}` },
     { t: t('w_land_price'), html: () => `
       ${txt('rent', t('price_l') + (L.country ? ' (' + (curSym(L.country) || curCode(L.country)) + ' — ' + esc(L.country) + ')' : ''), '500000', 'number')}
       <p class="hint-t">${esc(t('land_price_hint'))}</p>
-      <label class="check"><input type="checkbox" id="w-neg" ${L.negotiable ? 'checked' : ''}> ${esc(t('negotiable_check'))}</label>
+      <label class="check"><input type="checkbox" id="w-neg" ${L.negotiable ? 'checked' : ''}> ${esc(t('land_neg_check'))}</label>
       ${sel('landDocs', t('land_docs_l'), LAND_DOCS, esc(t('land_docs_hint')))}
-      ${yesNo('fenced', t('land_fenced_q'))}
       ${txt('contactPhone', t('contact_l2'), t('contact_ph'))}
       <div class="notice notice-g" style="margin-top:14px">${ic('shield')}<span>${esc(t('phone_priv'))}</span></div>`,
       check: () => { if (!L.rent || Number(L.rent) < 1) return t('v_price'); if ((L.contactPhone || state.user.phone || '').replace(/[\s-]/g, '').length < 9) return t('v_phone'); } },
@@ -213,7 +230,7 @@ async function viewCreate(id) {
 
   const steps = () => L.kind === 'land' ? LAND_STEPS : HOUSE_STEPS;
   const stepKeys = () => L.kind === 'land'
-    ? ['w_land_basics', 'w_land_price', 'w_photos_pub']
+    ? ['w_land_basics', 'w_land_plot', 'w_land_price', 'w_photos_pub']
     : ['w_basics', 'w_location', 'w_pricing', 'w_utilities', 'w_inside', 'sec_t', 'w_avail_contact', 'w_photos_pub'];
 
   function render() {
@@ -260,8 +277,19 @@ async function viewCreate(id) {
       // stored value always matches what the select is showing (a land listing
       // must never carry a house type like "Studio" from a half-filled form)
       L.ptype = nv === 'land' ? 'Plot' : 'Studio';
-      if (nv === 'land') { L.period = 'One-off (sale)'; L.units = 1; L.landDocs = L.landDocs || 'Title deed'; }
-      else { L.period = 'Per Month'; }
+      if (nv === 'land') {
+        L.period = 'One-off (sale)'; L.units = 1; L.landDocs = L.landDocs || 'Title deed';
+        // land gets LAND-flavoured utility values — a rental answer that was already
+        // typed for a house is blanked so the seller picks the land one fresh
+        if (WATER.includes(L.water)) L.water = '';
+        if (ELEC.includes(L.elec)) L.elec = '';
+        if (ROADS.includes(L.road)) L.road = '';
+      } else {
+        L.period = 'Per Month';
+        if (L.water && !WATER.includes(L.water)) L.water = 'Included in rent';
+        if (L.elec && !ELEC.includes(L.elec)) L.elec = 'Own meter';
+        if (L.road && !ROADS.includes(L.road)) L.road = 'Paved / tarmac';
+      }
       step = 0; render();
     });
 
@@ -314,8 +342,8 @@ async function viewCreate(id) {
       else L.security = L.security.filter(x => x !== val);
     };
 
-    // the pin map lives wherever the step renders it (house: step 2, land: step 1)
-    if (v.querySelector('#pick-map')) wireLocation();
+    // the Google-pin block lives wherever the step renders it (house: step 2, land: step 1)
+    if (v.querySelector('#gm-link')) wireLocation();
     if (step === steps().length - 1) wirePhotos();
 
     const back = v.querySelector('#wz-back') || v.querySelector('#wz-cancel');
@@ -338,77 +366,56 @@ async function viewCreate(id) {
     return STEPS[s].check();
   }
 
-  // ----- location picker (Google Maps — same map students see) -----
+  // ----- Google Maps pin: paste the share link, GPS, or tap a previous pin -----
   function wireLocation() {
-    const box = v.querySelector('#pick-map');
-    const latIn = v.querySelector('#pick-lat'), lngIn = v.querySelector('#pick-lng');
     const statusEl = v.querySelector('#pick-walk');
-    if (pickMap) { try { pickMap.destroy(); } catch (e) {} pickMap = null; }
-    let M = null, pin = null;
-    const setPos = (lat, lng, move) => {
-      L.lat = +(+lat).toFixed(6); L.lng = +(+lng).toFixed(6);
-      latIn.value = L.lat; lngIn.value = L.lng;
-      statusEl.innerHTML = `${ic('check')} ${esc(t('spot_pinned'))}${L.town ? '' : ' ' + t('spot_tip')}`;
-      if (!M) return; // map still loading — the coordinates are saved, the pin appears once it loads
-      // NOTE: inside the wizard `L` is the listing object, so Leaflet must be reached via window.L
-      if (!pin) {
-        pin = window.L.marker([L.lat, L.lng], { icon: redPinIcon(true), draggable: true, autoPan: true, autoPanPadding: [46, 46] }).addTo(M.map);
-        pin.on('drag', () => {
-          const p = pin.getLatLng();
-          L.lat = +p.lat.toFixed(6); L.lng = +p.lng.toFixed(6);
-          latIn.value = L.lat; lngIn.value = L.lng;
-        });
-        pin.on('dragend', () => {
-          const p = pin.getLatLng();
-          setPos(p.lat, p.lng, false);
-          toast(t('pin_moved'));
-        });
-      } else {
-        pin.setLatLng([L.lat, L.lng]);
-      }
-      if (move && M) M.setView(L.lat, L.lng, Math.max(M.zoom, 17), true);
+    const prev = v.querySelector('#gm-preview');
+    const linkIn = v.querySelector('#gm-link');
+    if (!statusEl || !prev || !linkIn) return;
+    const paint = () => {
+      if (L.lat == null || L.lng == null) { prev.innerHTML = ''; return; }
+      prev.innerHTML = `
+        <a class="gm-shot" href="${gmapsUrl(L.lat, L.lng)}" target="_blank" rel="noopener" style="display:block;position:relative;overflow:hidden;border-radius:12px;height:190px;border:1px solid var(--line);background:var(--panel)">
+          ${staticMapHTML(L.lat, L.lng, { zoom: 16 })}
+          <span style="position:absolute;left:10px;bottom:10px;background:#fff;color:#111;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.25);display:inline-flex;align-items:center;gap:6px">${ic('pin')} ${esc(t('open_gmaps'))}</span>
+        </a>`;
     };
-    latIn.addEventListener('change', () => { if (latIn.value && lngIn.value) setPos(latIn.value, lngIn.value, true); });
-    lngIn.addEventListener('change', () => { if (latIn.value && lngIn.value) setPos(latIn.value, lngIn.value, true); });
+    const setPos = (lat, lng) => {
+      L.lat = +(+lat).toFixed(6); L.lng = +(+lng).toFixed(6);
+      statusEl.innerHTML = `${ic('check')} ${esc(t('gm_pinned'))}`;
+      paint();
+    };
+    const useLink = async () => {
+      const raw = (linkIn.value || '').trim();
+      if (!raw) { toast(t('gm_bad'), true); return; }
+      let hit = parseGmLink(raw);
+      if (!hit) {
+        // short maps.app.goo.gl share links carry no coordinates — resolve server-side
+        toast(t('gm_resolving'));
+        try {
+          const r = await api('/geo/gmresolve?url=' + encodeURIComponent(raw));
+          if (r.ok && r.lat != null) hit = { lat: r.lat, lng: r.lng };
+        } catch (e) {}
+      }
+      if (!hit) { toast(t('gm_bad'), true); return; }
+      setPos(hit.lat, hit.lng);
+    };
+    v.querySelector('#gm-use').onclick = useLink;
+    linkIn.addEventListener('change', useLink); // paste + leave the field = parse instantly
+    linkIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); useLink(); } });
+    v.querySelector('#gm-open').onclick = () => window.open('https://www.google.com/maps', '_blank', 'noopener');
     v.querySelector('#pick-gps').onclick = () => {
       if (!navigator.geolocation) { toast(t('geo_unsupported'), true); return; }
       toast(t('getting_loc'));
       navigator.geolocation.getCurrentPosition(
-        p => setPos(p.coords.latitude, p.coords.longitude, true),
+        p => setPos(p.coords.latitude, p.coords.longitude),
         () => toast(t('loc_fail'), true)
       );
     };
-    // place search: local world-city gazetteer first (instant), worldwide Nominatim fallback
-    const qIn = v.querySelector('#pick-q'), goBtn = v.querySelector('#pick-go');
-    const doSearch = async () => {
-      const raw = qIn.value.trim();
-      if (!raw) return;
-      goBtn.disabled = true; toast(t('searching'));
-      const hit = await searchPlaces(raw);
-      goBtn.disabled = false;
-      if (!hit) { toast(t('place_nf2'), true); return; }
-      setPos(hit.lat, hit.lng, true);
-    };
-    goBtn.onclick = doSearch;
-    qIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } });
-
-    loadLeaflet().then(() => {
-      const tc = CITIES.find(t => t.n === L.town) || CITIES.find(t => t.c === (L.country || '').replace(/[^A-Za-z ]/g, ''));
-      const st = getMyPos();
-      const c0 = L.lat != null ? { lat: L.lat, lng: L.lng } : st || tc || WORLD_CENTER;
-      M = makeMap(box, {
-        lat: c0.lat, lng: c0.lng, zoom: L.lat != null ? 17 : (st || tc ? 14 : 2),
-        zoomMin: 2, mode: 'page',
-      });
-      pickMap = M;
-      onLeave(() => { try { M.destroy(); } catch (e) {} });
-      // tap anywhere = the pin jumps there (the camera stays put, no blank reload)
-      M.map.on('click', e => setPos(e.latlng.lat, e.latlng.lng, false));
-      if (L.lat != null) setPos(L.lat, L.lng, false);
-      setTimeout(() => M.map.invalidateSize(), 60);
-    }).catch(() => {
-      box.innerHTML = `<div class="notice notice-o">${esc(t('map_load_fail'))}</div>`;
-    });
+    if (L.lat != null && L.lng != null) {
+      statusEl.innerHTML = `${ic('check')} ${esc(t('gm_pinned'))}`;
+      paint();
+    }
   }
 
   // ----- photos -----
@@ -446,8 +453,11 @@ async function viewCreate(id) {
         [t('location_t'), [L.region, L.town, L.country].filter(Boolean).join(', ')],
         [t('area_s'), L.area || ''],
         [t('price_l'), L.rent ? cur(L.rent, L.country) : ''],
+        [t('land_neg_check'), L.negotiable ? t('yes_b') : ''],
         [t('land_docs_l'), tv(L.landDocs)],
-        [t('land_fenced_q'), L.fenced === 'Yes' ? t('yes_b') : L.fenced === 'No' ? t('no_b') : ''],
+        [t('land_water_l'), tv(L.water)], [t('land_elec_l'), tv(L.elec)], [t('road_l'), tv(L.road)],
+        [t('land_fenced_q'), L.fenced === 'Yes' ? t('yes_b') : ''],
+        [t('gated_q'), L.gated === 'Yes' ? t('yes_b') : ''],
         [t('w_photos'), t('n_added').replace('{n}', L.photos.length)],
       ] : [
         [t('rev_title'), L.title], [t('type_l'), tv(L.ptype)], [t('location_t'), [L.region, L.town, L.country].filter(Boolean).join(', ')],
@@ -479,11 +489,15 @@ async function viewCreate(id) {
       L.units = 1; L.unitsVacant = 1; L.deposit = 0;
       L.furnishing = 'Unfurnished'; L.floor = 'Ground'; L.bath = '1';
       L.tenantPref = 'Anyone'; L.pets = 'No'; L.wifi = 'Not available';
-      L.security = L.fenced === 'Yes' ? ['Fenced'] : [];
-      // rent-flavoured fields never belong on a sale — cleared so no house-only
-      // surface, review row or detail line can ever show rent things on land
-      L.water = ''; L.elec = ''; L.waterCost = ''; L.elecCost = ''; L.waterSched = '';
-      L.road = ''; L.landmark = ''; L.availableFrom = ''; L.terms = '';
+      L.security = [...(L.fenced === 'Yes' ? ['Fenced'] : []), ...(L.gated === 'Yes' ? ['Gated'] : [])];
+      // rent-flavoured values can never ride onto a sale — water/electricity/road
+      // themselves are land-buyer answers and are kept in their LAND wording
+      if (WATER.includes(L.water)) L.water = '';
+      if (ELEC.includes(L.elec)) L.elec = '';
+      if (ROADS.includes(L.road)) L.road = '';
+      L.waterCost = ''; L.elecCost = ''; L.waterSched = ''; L.wifiCost = ''; L.wifiProvider = '';
+      L.garbage = ''; L.backup = '';
+      L.landmark = ''; L.availableFrom = ''; L.terms = '';
     }
     // clear costs that don't apply (keeps listings honest and tidy)
     if (L.water === 'Included in rent') L.waterCost = '';

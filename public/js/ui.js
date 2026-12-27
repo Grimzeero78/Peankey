@@ -134,7 +134,11 @@ const SECURITY = ['Guard', 'Gate lock', 'CCTV'];
 // 'One-off (sale)' — rent stores the asking price.
 const LAND_TYPES = ['Plot', 'Residential plot', 'Farm / agricultural', 'Commercial', 'Ranch / acreage'];
 const LAND_DOCS = ['Title deed', 'Leasehold', 'Allotment letter', 'Certificate', 'Still processing'];
-const LAND_WATER = ['Available on site', 'Can be connected', 'Not available'];
+// LAND-flavoured utility values — a plot is not a rental, so 'Included in rent'
+// can never appear here; the server blanks rental values on sale rows as well
+const LAND_WATER = ['Piped water', 'Borehole / well', 'River / stream nearby', 'Not yet'];
+const LAND_ELEC = ['Connected', 'Transformer nearby', 'Not yet connected'];
+const LAND_ROADS = ['Tarmac road', 'Gravel / murram road', 'Footpath only', 'No road yet'];
 const isLand = l => l && l.kind === 'land';
 // floors: free numeric input worldwide (Mumbai towers have 40+ floors) — see
 // floorLabel() in world.js and the wizard's floor field. No more 1–10 dropdown.

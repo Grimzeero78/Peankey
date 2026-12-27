@@ -1,4 +1,7 @@
 /* Peankey service worker — offline shell only, NEVER a JS/CSS cache.
+   v7 (27 Dec 2026): Leaflet + the in-app Explore map removed — the app now uses
+   Google Maps share-link pins + a static tile card (see js/maps.js), so the
+   vendor leaflet files and views-map.js left the shell.
    v6 (27 Dec 2026): the v5 worker opportunistically cached every subresource and
    a truncated (partial-download) i18n.js got served from cache — the app then
    booted with `t is not defined` and painted a WHITE BLANK page for the user.
@@ -11,22 +14,19 @@
       or half-downloaded file can never be pinned in a cache and replayed.
    3. Bumping CACHE wipes every older cache on activate, so existing visitors
       self-heal on their next visit. */
-const CACHE = 'peankey-v6';
+const CACHE = 'peankey-v7';
 const SHELL = [
   '/',
   '/styles.css',
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
-  '/vendor/leaflet.css',
-  '/vendor/leaflet.js',
   '/js/world.js',
   '/js/i18n.js',
   '/js/api.js',
   '/js/ui.js',
   '/js/maps.js',
   '/js/views-home.js',
-  '/js/views-map.js',
   '/js/views-listing.js',
   '/js/views-auth.js',
   '/js/views-create.js',

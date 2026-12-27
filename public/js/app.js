@@ -13,16 +13,14 @@ const stale = gen => gen !== routeGen;
 const NAV = [
   ['#/', 'home', 'Home'],
   ['#/search', 'search', 'Search'],
-  ['#/map', 'pin', 'Map'],
   ['#/chats', 'chats', 'Chats'],
   ['#/profile', 'user', 'Profile'],
 ];
-const navLabel = key => t('nav_' + ({ pin: 'map', user: 'profile' }[key] || key)); // 首页/搜索/خريطة… per the chosen language
+const navLabel = key => t('nav_' + ({ user: 'profile' }[key] || key)); // 首页/搜索/个人资料… per the chosen language
 
 const ROUTES = [
   [/^(|home|privacy)$/i, m => m[1].toLowerCase() === 'privacy' ? viewPrivacy() : viewHome()],
   [/^search$/i, () => viewSearch()],
-  [/^map$/i, () => viewMap()],
   [/^listing\/(\d+)$/i, m => viewListing(+m[1])],
   [/^new$/i, () => viewCreate(null)],
   [/^edit\/(\d+)$/i, m => viewCreate(+m[1])],
@@ -55,15 +53,15 @@ async function route() {
 
 function buildNav(active) {
   const name = active !== undefined ? active : (location.hash.replace(/^#\/?/, '').split('/')[0] || 'home');
-  // route-name → bottom-nav key (map → pin: without this the Map tab never highlighted)
-  const map = { '': 'home', listing: 'home', new: 'home', edit: 'home', boost: 'home', favorites: 'home', mylistings: 'profile', login: 'profile', register: 'profile', setup: 'profile', admin: 'profile', chat: 'chats', thread: 'chats', map: 'pin' };
+  // route-name → bottom-nav key (listing → home: without this the Home tab never highlighted)
+  const map = { '': 'home', listing: 'home', new: 'home', edit: 'home', boost: 'home', favorites: 'home', mylistings: 'profile', login: 'profile', register: 'profile', setup: 'profile', admin: 'profile', chat: 'chats', thread: 'chats' };
   const cur = map[name] !== undefined ? map[name] : name;
 
   const bn = document.getElementById('bottomnav');
   bn.innerHTML = NAV.map(([href, key, label]) => {
     const path = href === '#/' ? '#/' : href;
     return `<a class="bn-item ${cur === key ? 'on' : ''}" href="${path}" data-nav="${key}">
-      ${ic(key === 'home' ? 'home' : key === 'search' ? 'search' : key === 'map' ? 'pin' : key === 'chats' ? 'chat' : 'user')}
+      ${ic(key === 'home' ? 'home' : key === 'search' ? 'search' : key === 'chats' ? 'chat' : 'user')}
       <span>${esc(navLabel(key))}</span>${key === 'chats' ? '<span class="bn-badge" id="nav-dot" hidden></span>' : ''}</a>`;
   }).join('');
 

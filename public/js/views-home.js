@@ -156,7 +156,7 @@ async function viewHome() {
     const withD = items.filter(l => l.lat != null && l.lng != null)
       .map(l => ({ l, d: distMeters(pos, l) })).filter(x => x.d <= R * 1000)
       .sort((a, b) => a.d - b.d).slice(0, 8);
-    nearEl.innerHTML = `<div class="sec-h"><h2>${ic('pin')} ${esc(t('near_km_t', { r: R }))}</h2><a href="#/map">${esc(t('open_map'))} →</a></div>`
+    nearEl.innerHTML = `<div class="sec-h"><h2>${ic('pin')} ${esc(t('near_km_t', { r: R }))}</h2></div>`
       + (withD.length ? `<div class="grid">${withD.map(x => listingCard(x.l)).join('')}</div>`
         : `<div class="empty">${ic('pin')}<h3>${esc(t('near_km_empty', { r: R }))}</h3><p>${esc(t('near_km_d'))}</p></div>`);
   } else if (myTown) {

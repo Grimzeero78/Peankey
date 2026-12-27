@@ -501,6 +501,44 @@ export async function onRequest(context) {
       return ok({ country: (request.cf && request.cf.country) || null });
     }
 
+    // ============ GEO/gmresolve — Google Maps share link → coordinates ============
+    // The wizard asks sellers to pin their plot in the REAL Google Maps app and
+    // paste the "Share → Copy link" URL. Mobile shares are usually short
+    // maps.app.goo.gl links that carry NO coordinates, so the worker follows the
+    // redirect (Google hosts only — never an arbitrary target) and reads the
+    // @lat,lng / q= / !3d!4d out of the final URL. Public, rate-limited.
+    if (p0 === 'geo' && seg[1] === 'gmresolve' && method === 'GET') {
+      if (!rateLimit('gmr:' + ipOf(request), 30, 3600_000)) return tooMany();
+      let raw = '';
+      try { raw = String(new URL(request.url).searchParams.get('url') || '').trim(); } catch (e) {}
+      if (!/^https:\/\//i.test(raw)) return bad('Paste a https:// Google Maps link');
+      let host = '';
+      try { host = new URL(raw).hostname.toLowerCase(); } catch (e) { return bad('That is not a valid link'); }
+      // SSRF guard: only Google share/map hosts are ever fetched
+      const GM_HOSTS = ['maps.app.goo.gl', 'app.goo.gl', 'goo.gl', 'maps.google.com', 'google.com', 'www.google.com'];
+      if (!GM_HOSTS.includes(host)) return bad('Only Google Maps links can be resolved');
+      let final = raw;
+      if (/goo\.gl$/.test(host)) {
+        let res;
+        try { res = await fetch(raw, { redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 (compatible; PeankeyBot)' } }); }
+        catch (e) { return bad('Could not read that link — check your internet and try again'); }
+        final = res.url || '';
+        if (!GM_HOSTS.includes((() => { try { return new URL(final).hostname.toLowerCase(); } catch (e) { return ''; } })())) return bad('Only Google Maps links can be resolved');
+      }
+      const dms = final.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/);
+      const at = final.match(/@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/);
+      let hit = dms ? [dms[1], dms[2]] : at ? [at[1], at[2]] : null;
+      if (!hit) {
+        let q = '';
+        try { const fu = new URL(final); q = fu.searchParams.get('q') || fu.searchParams.get('ll') || fu.searchParams.get('query') || ''; } catch (e) {}
+        const qm = q.match(/(-?\d{1,2}\.\d+)[,\s]+(-?\d{1,3}\.\d+)/);
+        if (qm) hit = [qm[1], qm[2]];
+      }
+      if (!hit || Math.abs(+hit[0]) > 90 || Math.abs(+hit[1]) > 180)
+        return bad('No pin found in that link — press & hold on the spot in Google Maps to drop a pin, then Share → Copy link');
+      return ok({ lat: +hit[0], lng: +hit[1] });
+    }
+
     // ============ SETUP (first admin) ============
     if (p0 === 'setup') {
       if (method === 'POST' && !rateLimit('setup:' + ipOf(request), 5, 3600_000)) return tooMany();
@@ -709,10 +747,23 @@ export async function onRequest(context) {
           v.units = 1; v.unitsVacant = 1; v.period = 'One-off (sale)'; v.deposit = 0;
           v.furnishing = 'Unfurnished'; v.floor = 'Ground'; v.bath = '1';
           v.tenantPref = 'Anyone'; v.pets = 'No'; v.wifi = 'Not available';
-          // server-side guarantee: rent-flavoured fields NEVER land on a sale row
-          // (schema defaults like water='Included in rent' are rental concepts)
-          v.water = ''; v.elec = ''; v.waterCost = ''; v.elecCost = ''; v.waterSched = '';
-          v.road = ''; v.landmark = ''; v.availableFrom = ''; v.terms = '';
+          // server-side guarantee: rent-flavoured values NEVER land on a sale row.
+          // Water/electricity/road themselves ARE land-buyer questions — keep them
+          // when they carry land values ('Piped water', 'Connected', 'Tarmac road')
+          // and blank only rental values ('Included in rent', 'Own meter', …).
+          if (['Included in rent', 'Pay separately', 'Rationed'].includes(v.water)) v.water = '';
+          if (['Included in rent', 'Own meter', 'Shared meter', 'Prepaid'].includes(v.elec)) v.elec = '';
+          if (['Paved / tarmac', 'Gravel / dirt', 'Footpath only'].includes(v.road)) v.road = '';
+          // an API client that omits water/elec/road must never inherit the RENTAL
+          // schema defaults ('Included in rent', 'Paved / tarmac') on a sale row
+          if (v.water === undefined) v.water = '';
+          if (v.elec === undefined) v.elec = '';
+          if (v.road === undefined) v.road = '';
+          if (v.garbage === undefined) v.garbage = '';
+          if (v.backup === undefined) v.backup = '';
+          v.waterCost = ''; v.elecCost = ''; v.waterSched = ''; v.wifiCost = ''; v.wifiProvider = '';
+          v.garbage = ''; v.backup = '';
+          v.landmark = ''; v.availableFrom = ''; v.terms = '';
         }
         // a fresh listing starts with every unit vacant — that is why it is being posted
         if (v.unitsVacant === undefined) v.unitsVacant = Math.max(1, N(v.units) || 1);
@@ -738,9 +789,13 @@ export async function onRequest(context) {
         if (error) return bad(error);
         if (v.kind === 'land') {
           v.units = 1; v.unitsVacant = 1; v.period = 'One-off (sale)';
-          // same server-side guarantee on edit: a sale row never carries rent data
-          v.water = ''; v.elec = ''; v.waterCost = ''; v.elecCost = ''; v.waterSched = '';
-          v.road = ''; v.landmark = ''; v.availableFrom = ''; v.terms = '';
+          // same guarantee on edit: rental-flavoured utility values never survive
+          if (['Included in rent', 'Pay separately', 'Rationed'].includes(v.water)) v.water = '';
+          if (['Included in rent', 'Own meter', 'Shared meter', 'Prepaid'].includes(v.elec)) v.elec = '';
+          if (['Paved / tarmac', 'Gravel / dirt', 'Footpath only'].includes(v.road)) v.road = '';
+          v.waterCost = ''; v.elecCost = ''; v.waterSched = ''; v.wifiCost = ''; v.wifiProvider = '';
+          v.garbage = ''; v.backup = '';
+          v.landmark = ''; v.availableFrom = ''; v.terms = '';
         }
         // units shrank on edit -> never keep more vacancies than there are units
         if (v.units !== undefined && v.unitsVacant === undefined && own.unitsVacant != null && own.unitsVacant > v.units) v.unitsVacant = v.units;
