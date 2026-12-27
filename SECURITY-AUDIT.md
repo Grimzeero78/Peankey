@@ -126,3 +126,29 @@ cd Peankey && npm install
 npx wrangler pages dev public --d1 DB=peankey-local --persist-to .wrangler/state --port 8794 &
 node scripts/whitehat_test.mjs   # 87 assertions, expects 87 passed / 0 failed
 ```
+
+## 7. Live D1 edition #2 — white-screen root cause + posting-speed pass (27 Dec 2026, production)
+
+**User report: "the code has bugs, it's white blank."** Root cause found and fixed on the live deployment:
+
+### 7.1 White blank page — root cause
+The v5 service worker cached every subresource opportunistically (`cache.put` on each fetch). On a flaky/mobile connection a **partial (truncated) download was cached and replayed from cache forever** — a 601,549-byte copy of the 766,324-byte `i18n.js` (165,825 bytes missing mid-file) was measured being served to the browser. A truncated script = SyntaxError = `t` never declared → `buildNav()`/`route()` throw `t is not defined` → **#view never paints: the whole app is white blank**. The same mechanism also served stale pre-rebrand files mixed with new ones (`window.t` observed clobbered by a DOM element from an older cached bundle).
+
+### 7.2 Fixes shipped
+1. **`sw.js` v6** — the fetch handler now answers ONLY navigation requests (HTML shell, network-first, cached-shell offline). Every JS/CSS/img/API request passes through untouched (browser + Cloudflare edge handle them). A bad or half-downloaded file can never be pinned in a cache and replayed. Full shell precached per-file (one failure can't abort install); cache version bump wipes every poisoned cache on activate — existing visitors self-heal on next visit.
+2. **`index.html` self-heal guard** — if `t` is missing after load (any legacy poisoned state), the page unregisters all service workers, deletes every cache and reloads once, automatically.
+3. **`i18n.js` split: 766 KB → 70 KB** (−89%) — English + Kiswahili inline (Kenya home market), 19 other languages moved to lazy `/js/lang/<code>.js` packs (25–55 KB each) loaded only when picked via `ensureLang()`; a failed pack falls back to English, never a blank page. First paint is much lighter on mobile data.
+
+### 7.3 Posting made fast (owner request)
+- County/region made OPTIONAL for house and land — city + country locate the listing; verified the land wizard advances 1 → 2 → 3 without picking a county. Labelled "optional" (EN/SW).
+- Photo minimum **3 → 1** (server POST/PUT + wizard check + EN/SW labels): an owner with one clear photo posts immediately.
+- Land flow re-verified end-to-end in the browser on production: 3 steps, no rent-flavoured fields, publish OK, review shows land-only facts.
+- Test suite now self-cleans: every listing it creates is deleted at the end (owner rule: no QA clutter on the live site). The ~20 legacy `QA …` rows from earlier runs still need the owner admin (login page → First-run setup → Admin → Listings).
+
+### 7.4 Verification (all on current code, after fixes)
+- **Live white-hat suite: 68 passed / 0 failed** (was 66/66 before; photo rule updated + favourites POST fixed in the suite itself + 2 cleanup assertions added).
+- **Transaction chain (fresh local D1): 32/32** — free boosts 1–2, paid boost → PENDING → admin sees M-Pesa code → approve → ACTIVE 30 days, duplicate code rejected, decline path, verification queue, reports, chat edit/delete, vacancy status.
+- Browser UI: mobile home, kind cards, land wizard (region-optional advance), 1-photo publish, free boost activation ("Boost active for 30 days!"), BOOSTED badge on listing, French language pack lazy-load renders in place, English restored.
+
+### 7.5 Deployment note
+The GitHub → Cloudflare Pages build hook stopped firing (last git-triggered deploy 10:29 UTC). Deployments are done via `wrangler pages deploy public --project-name peankey --branch main` until the hook is restored (check the GitHub App connection in Cloudflare dashboard → Pages → peankey → Settings → Build & deployments).
