@@ -409,6 +409,25 @@ sw:{
   v_pick_a_date:'Chagua tarehe…'
 }
 };
+// ---- lazy language packs ----
+// English + Kiswahili ship inline (Kenya is the home market — Swahili must be
+// instant). Every other language is one small file under /js/lang/, loaded the
+// moment it is picked. Until a pack lands t() falls back to English, so a slow
+// or failed download can never blank the app — it just shows English.
+function ensureLang(l) {
+  return new Promise(res => {
+    try {
+      if (!l || l === 'en' || !LANGS[l] || I18N[l]) return res();
+      if (document.getElementById('lang-pack-' + l)) return res(); // already loading
+      const s = document.createElement('script');
+      s.id = 'lang-pack-' + l;
+      s.src = '/js/lang/' + l + '.js';
+      s.onload = () => res();
+      s.onerror = () => res(); // pack failed — stay English, never blank
+      document.head.appendChild(s);
+    } catch (e) { res(); }
+  });
+}
 function currentLang() {
   try { const v = localStorage.getItem('pk_lang'); if (v && LANGS[v]) return v; } catch (e) {}
   return '';
