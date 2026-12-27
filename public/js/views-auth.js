@@ -14,11 +14,12 @@ async function afterAuth(res, target) {
 
 function viewAuth(tab) {
   const v = document.getElementById('view');
+  const gen = routeGen;
   const isReg = tab === 'register';
   v.innerHTML = `<div class="auth-wrap"><div class="auth-card">
     <div class="auth-brand">
       <img class="auth-logo" src="/icons/icon-192.png" alt="Peankey logo" width="60" height="60">
-      <div class="auth-name">Hunt<b>In</b><span class="cc" data-cc></span></div>
+      <div class="auth-name">Pean<b>key</b><span class="cc" data-cc></span></div>
       <p class="auth-tag">${isReg
         ? esc(t('auth_reg_tag'))
         : esc(t('auth_login_tag'))}</p>
@@ -31,11 +32,19 @@ function viewAuth(tab) {
     <div class="auth-alt">${isReg
       ? esc(t('have_acct')) + ' <a href="#/login">' + esc(t('signin')) + '</a>'
       : esc(t('no_acct')) + ' <a href="#/register">' + esc(t('create_an_account')) + '</a>'}</div>
+    <div id="setup-slot"></div>
   </div></div>`;
 
   v.querySelector('#t-login').onclick = () => viewAuth('login');
   v.querySelector('#t-reg').onclick = () => viewAuth('register');
   wireLogin(v); wireReg(v);
+  // first-run discoverability: while no admin exists, the login card links the
+  // one-time setup so the owner doesn't have to know the /#/setup URL
+  if (!state.user) api('/setup').then(rs => {
+    if (stale(gen) || !rs.ok || !rs.available) return;
+    const slot = v.querySelector('#setup-slot');
+    if (slot) slot.innerHTML = `<a class="setup-strip" href="#/setup">${ic('shield')} ${esc(t('setup_link'))} ${ic('chev', 'chev')}</a>`;
+  });
 }
 
 function loginForm() {
@@ -76,7 +85,7 @@ function regForm() {
   const geoC = countryOfCc(state.cc || '');
   return `
     <label class="lbl">${esc(t('i_am'))}</label>
-    <div class="seg" id="rg-role"><button type="button" class="on" data-v="SEEKER">${esc(t('renter'))}</button><button type="button" data-v="LANDLORD">${esc(t('landlord_l'))}</button></div>
+    <div class="seg" id="rg-role"><button type="button" class="on" data-v="SEEKER">${esc(t('renter'))}</button><button type="button" data-v="LANDLORD">${esc(t('landlord_l'))}</button><button type="button" data-v="SELLER">${esc(t('seller_l'))}</button></div>
     <label class="lbl">${esc(t('country_l'))} <span style="font-weight:500">${esc(t('country_note'))}</span></label>
     <button type="button" class="inp" id="rg-country" style="display:flex;align-items:center;gap:10px;text-align:left">
       ${geoC ? flagImg(geoC) + '<b style="flex:1">' + esc(geoC) + '</b>' : '<span style="flex:1;color:var(--ink3)">' + esc(t('choose_country_ph')) + '</span>'}<span style="display:inline-flex;transform:rotate(90deg);color:var(--ink3)">${ic('chev')}</span>
@@ -141,11 +150,21 @@ async function viewSetup() {
   const gen = routeGen;
   const r = await api('/setup');
   if (stale(gen)) return;
-  if (!r.ok || !r.available) { location.hash = '#/login'; return; }
+  // DB not connected / server error → say it on the page. Silently bouncing to
+  // #/login made the owner think the page simply did not exist.
+  if (!r.ok) {
+    v.innerHTML = `<div class="auth-wrap"><div class="auth-card">
+      <h1>${esc(t('setup_h1'))}</h1>
+      <div class="notice notice-r" style="margin-top:12px">${ic('flag')}<span>${esc(r.error || t('try_again'))}</span></div>
+      <a class="btn btn-outline btn-block" style="margin-top:14px" href="#/home">${esc(t('back_home'))}</a>
+    </div></div>`;
+    return;
+  }
+  if (!r.available) { location.hash = '#/login'; return; }
   v.innerHTML = `<div class="auth-wrap"><div class="auth-card">
     <div class="auth-brand">
       <img class="auth-logo" src="/icons/icon-192.png" alt="Peankey logo" width="60" height="60">
-      <div class="auth-name">Hunt<b>In</b><span class="cc" data-cc></span></div>
+      <div class="auth-name">Pean<b>key</b><span class="cc" data-cc></span></div>
       <p class="auth-tag">${esc(t('setup_tag'))}</p>
     </div>
     <span class="pill pill-o" style="margin-bottom:10px">${ic('shield')} ${esc(t('setup_pill'))}</span>
@@ -195,8 +214,8 @@ async function viewProfile(edit) {
   if (!state.user) { location.hash = '#/login'; return; }
   const v = document.getElementById('view');
   const u = state.user;
-  const isLandlord = u.role === 'LANDLORD';
-  const roleTxt = u.role === 'ADMIN' ? t('role_admin') : isLandlord ? t('role_landlord') : t('role_renter');
+  const isLandlord = isPoster(u); // landlord OR land seller — both get the posting tools
+  const roleTxt = u.role === 'ADMIN' ? t('role_admin') : u.role === 'SELLER' ? t('role_seller') : isLandlord ? t('role_landlord') : t('role_renter');
 
   // ---- read-only view ----
   if (!edit) {
@@ -332,7 +351,7 @@ function wireVerifyCard(v) {
 // verify → post → boost guide. Reachable any time from Profile → Getting started.
 function viewWelcome() {
   const v = document.getElementById('view');
-  const isLL = state.user && state.user.role === 'LANDLORD';
+  const isLL = isPoster(state.user);
   const hi = state.user && state.user.name ? ', ' + esc(state.user.name.split(' ')[0]) : '';
   const seeker = `
     <div class="notice notice-o" style="margin-top:14px">
@@ -377,7 +396,7 @@ function viewWelcome() {
     <div class="auth-wrap" style="max-width:640px"><div class="auth-card">
       <div class="auth-brand">
         <img class="auth-logo" src="/icons/icon-192.png" alt="Peankey" width="54" height="54">
-        <div class="auth-name">${esc(t('welc_to'))} Hunt<b>In</b>${hi}!</div>
+        <div class="auth-name">${esc(t('welc_to'))} Pean<b>key</b>${hi}!</div>
         <p class="auth-tag">${isLL ? esc(t('welc_ll_sub')) : esc(t('welc_sk_sub'))}</p>
       </div>
       ${isLL ? landlord : seeker}

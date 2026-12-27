@@ -38,6 +38,12 @@ input,select,textarea{font-family:inherit;font-size:15px}
 .brand-logo-sm{width:25px;height:25px;border-radius:7px;box-shadow:0 2px 7px -2px rgba(14,90,51,.45)}
 .brand-m b{color:var(--ember)}
 .top-acts{display:flex;align-items:center;gap:8px}
+/* tiny phones: drop the topbar "Create account" (the login card has the tab) so
+   the row stops overflowing and clipping buttons at the screen edge */
+@media(max-width:479px){
+  .top-acts a[href="#/register"]{display:none}
+  .brand-m .cc{display:none}
+}
 .top-right{display:flex;align-items:center;gap:8px}
 
 /* theme toggle — icon-only round button in the topbar, labelled row in the side nav */
@@ -246,7 +252,23 @@ html[data-theme="dark"] .hero-loc-x:hover{color:#0a3d24}
 .auth-alt{text-align:center;font-size:13.5px;color:var(--ink2);margin-top:16px}
 .auth-alt a{color:var(--ember);font-weight:700}
 
+/* one-time admin setup link on the login card (only while no admin exists) */
+.setup-strip{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:14px;padding:11px 14px;
+  border:1.5px dashed var(--ember);border-radius:12px;color:var(--ember-deep);font-weight:700;font-size:13px;cursor:pointer}
+.setup-strip:hover{background:var(--ember-mist)}
+.setup-strip .chev{width:15px;height:15px}
+
 /* ---------- wizard ---------- */
+/* house-or-land choice — two big tappable cards at the top of the wizard */
+.kind-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.kind-card{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:14px;border:2px solid var(--line);
+  border-radius:14px;background:var(--card);cursor:pointer;text-align:left;font-family:inherit}
+.kind-card svg{width:24px;height:24px;color:var(--pine-accent)}
+.kind-card b{font-size:14.5px;color:var(--ink)}
+.kind-card small{font-size:11.5px;color:var(--ink3);line-height:1.35}
+.kind-card.on{border-color:var(--pine);background:var(--mist)}
+.kind-card.on svg{color:var(--pine)}
+.kind-card.on b{color:var(--pine-ink)}
 .wiz-progress{display:flex;align-items:center;gap:8px;margin:6px 0 16px}
 .wiz-bar{flex:1;height:8px;border-radius:99px;background:var(--soft2);overflow:hidden}
 .wiz-bar i{display:block;height:100%;background:var(--pine);border-radius:99px;transition:width .25s}

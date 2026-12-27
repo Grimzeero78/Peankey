@@ -49,7 +49,7 @@ async function viewThread(id) {
   if (!info.ok) { v.innerHTML = emptyBox(t('conv_nf'), info.error); return; }
   const { listing, other } = info;
   const me = state.user.id;
-  const iAmLandlord = state.user.role === 'LANDLORD';
+  const iAmLandlord = isPoster(state.user); // poster side of the chat (landlord or land seller)
 
   const quickReplies = (iAmLandlord ? QR_LANDLORD() : QR_STUDENT()).map(q =>
     `<button type="button" class="qr-chip">${esc(q)}</button>`).join('');

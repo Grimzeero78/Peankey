@@ -27,6 +27,13 @@ function homeCountry() {
   return '';
 }
 
+// First-opening country strip: a handful of popular countries as neat wrapped
+// chips + the globe chip opens the SEARCHABLE country picker (192 countries in
+// one row of scrolling pills was unreadable). Regions still use the slide strip.
+const POP_COUNTRIES = ['Kenya', 'Nigeria', 'Uganda', 'Tanzania', 'Ghana', 'South Africa',
+  'Ethiopia', 'Egypt', 'United Arab Emirates', 'United Kingdom', 'United States', 'India']
+  .filter(n => CCBYN[n]);
+
 async function viewHome() {
   const v = document.getElementById('view');
   const gen = routeGen;
@@ -46,7 +53,10 @@ async function viewHome() {
     chips = regs.map(r => `<button class="chip" data-region="${esc(r)}">${esc(r)}</button>`).join('')
       + `<button class="chip chip-alt" data-area="">${flagImg('') || '🌍'} ${esc(t('all_countries'))}</button>`;
   } else {
-    chips = COUNTRIES.map(c => `<button class="chip" data-area="${esc(c.n)}">${flagImg(c.n)} ${esc(c.n)}</button>`).join('');
+    // no country known yet (first opening) — globe chip opens the searchable picker,
+    // popular countries are tappable right away; wrapped pills, never a 192-chip strip
+    chips = `<button class="chip chip-alt" data-area="">${ic('globe')} ${esc(t('cp_t'))}</button>`
+      + POP_COUNTRIES.map(c => `<button class="chip" data-area="${esc(c)}">${flagImg(c)} ${esc(c)}</button>`).join('');
   }
   v.innerHTML = `
     <section class="hero">
@@ -58,7 +68,7 @@ async function viewHome() {
         <button class="btn btn-primary" id="hero-go">${ic('search')}</button>
       </div>
       ${locLine}
-      <div class="hero-chips${chips.length > 16 ? ' scroll' : ''}">${chips}</div>
+      <div class="hero-chips${regs.length > 16 ? ' scroll' : ''}">${chips}</div>
     </section>
     <div class="sec" id="home-country"></div>
     <div class="sec" id="home-nearby"></div>
@@ -158,7 +168,7 @@ async function viewHome() {
 
   v.querySelector('#home-newest').innerHTML = items.length
     ? `<div class="sec-h"><h2>${esc(t('newest_ww'))}</h2><a href="#/search">${esc(t('see_all'))} →</a></div><div class="grid">${items.slice(0, 8).map(listingCard).join('')}</div>`
-    : emptyBox(t('empty_country_t', { c: myC || '🌍' }), state.user && state.user.role === 'LANDLORD'
+    : emptyBox(t('empty_country_t', { c: myC || '🌍' }), isPoster(state.user)
         ? t('empty_country_d')
         : t('post_free'));
 
@@ -168,7 +178,7 @@ async function viewHome() {
       <h3 style="color:#fff">${esc(t('have_house'))}</h3>
       <p style="font-size:13.5px;color:#d8e8dd;margin-bottom:14px">${esc(t('post_free'))}</p>
       <a class="btn btn-primary" href="#/register">${esc(t('nav_post'))}</a></div>`;
-  } else if (state.user.role === 'LANDLORD') {
+  } else if (isPoster(state.user)) {
     cta.innerHTML = `<div class="sec-block" style="background:var(--pine);color:#fff;border:none">
       <h3 style="color:#fff">${esc(t('have_house'))}</h3>
       <p style="font-size:13.5px;color:#d8e8dd;margin-top:8px"><b>1.</b> ${esc(t('verified'))} — ${esc(t('how2_d'))}</p>

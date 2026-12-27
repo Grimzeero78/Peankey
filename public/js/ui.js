@@ -15,6 +15,10 @@ const flagImg = (n, cls) => {
   if (!r) return CFLAG[n] ? `<span class="femoji">${CFLAG[n]}</span>` : '';
   return `<img class="fimg${cls ? ' ' + cls : ''}" src="/flags/${r.cc.toLowerCase()}.svg" alt="${r.cc}" loading="lazy" width="21" height="15">`;
 };
+// isPoster — both LANDLORDs and LAND SELLERS can post listings on Peankey
+// (a house to rent or a plot of land for sale — the wizard asks which).
+const isPoster = u => !!u && (u.role === 'LANDLORD' || u.role === 'SELLER');
+
 // tv(value) — translate a STORED enum value ('Per Month', 'Own meter', 'Guard'…)
 // into the current language. The DB always keeps the English value; only the
 // LABEL is translated. Slug = v_<words>, e.g. 'Singles / couples' -> v_singles_couples.
@@ -277,6 +281,7 @@ function ic(name, cls) {
     sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7"/>',
     moon: '<path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 1 0 10.7 10.7z"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9z"/>',
+    land: '<path d="M3.5 20.5h17"/><path d="M4 17.5 9 8l3.5 6 2-3.5L20 17.5z"/><circle cx="17" cy="5.5" r="2"/>',
   };
   // width/height attrs = safe intrinsic default (18px); CSS rules override per context.
   // Without these, an SVG with only a viewBox blows up to fill flex/grid containers.
@@ -331,7 +336,7 @@ function openReport(listingId) {
 function maybeStudentCaution() {
   let acked = false;
   try { acked = !!localStorage.getItem('pk_caution'); } catch (e) { return; }
-  if (acked || !state.user || state.user.role === 'LANDLORD') return;
+  if (acked || !state.user || isPoster(state.user)) return;
   modal(`<div style="text-align:center;padding:4px 2px">
     <div style="width:60px;height:60px;margin:0 auto 12px;border-radius:18px;background:var(--ember-mist);color:var(--ember-deep);display:grid;place-items:center">${ic('shield')}</div>
     <h3 style="font-family:var(--disp);font-size:19px">${esc(t('caution_t'))}</h3>

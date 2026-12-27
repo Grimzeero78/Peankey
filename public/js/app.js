@@ -70,7 +70,7 @@ function buildNav(active) {
   const sn = document.getElementById('sidenav-links');
   const links = [...NAV.map(([href, key]) => [href, key, navLabel(key)]),
     ...(state.user && state.user.role === 'ADMIN' ? [['#/admin', 'gear', navLabel('admin'), 'adm']] : []),
-    ...(state.user && state.user.role === 'LANDLORD' ? [['#/mylistings', 'doc', t('my_listings')], ['#/new', 'plus', t('post_listing')]] : []),
+    ...(isPoster(state.user) ? [['#/mylistings', 'doc', t('my_listings')], ['#/new', 'plus', t('post_listing')]] : []),
     ...(state.user ? [['#/favorites', 'heart', t('favourites')]] : [])];
   sn.innerHTML = links.map(([href, key, label, badge]) =>
     `<a class="sl ${cur === key ? 'on' : ''}" href="${href}" data-nav="${key}">${ic(key === 'chats' ? 'chat' : key)}<span>${esc(label)}</span>${key === 'chats' ? '<span class="bn-badge" id="snav-dot" hidden></span>' : ''}${badge === 'adm' ? '<span class="bn-badge" data-adm-badge="total" hidden></span>' : ''}</a>`).join('');

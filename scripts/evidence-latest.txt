@@ -1,0 +1,131 @@
+
+== 0. GEO ENDPOINT (public, no auth) ==
+  PASS geo returns ok with country key
+  PASS country is string or null
+
+== 1. SETUP CLAIM (one-time admin) ==
+  PASS setup available before claim
+  PASS admin claimed
+  PASS setup locked after claim
+  PASS second setup attempt rejected
+
+== 2. AUTH, INTERNATIONAL PHONES, ROLE INJECTION ==
+  PASS register landlord with +254… phone
+  PASS phone normalised to 254712345678
+  PASS register seeker with +44… phone
+  PASS register LAND SELLER role
+  PASS role "ADMIN" in register is demoted to SEEKER
+  PASS object role falls back to SEEKER
+  PASS register without phone ok (global platform)
+  PASS local 0712… phone rejected (needs +CC)
+  PASS login works
+  PASS wrong password → 401 generic message
+
+== 3. ROLE GUARDS (landlord / land seller / seeker / anonymous) ==
+  PASS seeker cannot post listings
+  PASS seeker blocked from admin
+  PASS anonymous blocked from admin
+  PASS seeker cannot submit landlord verification
+  PASS land SELLER can submit verification
+  PASS landlord can submit verification
+  PASS admin approved verification of kamau
+  PASS admin approved verification of seli
+
+== 4. LISTING VALIDATION — houses and LAND ==
+  PASS house with rent 0 rejected
+  PASS house without photos rejected
+  PASS land SELLER posts a LAND listing
+  PASS land detail carries kind/landSize/landDocs
+  PASS land period forced to One-off (sale)
+  PASS land units forced to 1
+  PASS land without size rejected
+  PASS oversized landSize accepted but capped at 40
+  PASS stored landSize is ≤ 40 chars
+  PASS fake kind falls back to house
+  PASS house with script-ish title accepted as DATA (stored, escaped on render)
+  PASS title stored verbatim but served as JSON (API never executes)
+
+== 5. UPLOAD VALIDATION (strict image MIME) ==
+  PASS text/html data URL rejected (min-3 guard after filtering)
+  PASS raw SVG markup rejected
+  PASS javascript: URL rejected
+  PASS evil entry never stored — all stored photos are image data URLs
+
+== 6. XSS PAYLOADS (stored, must arrive as data only) ==
+  PASS land listing with XSS payload stored as data
+  PASS API returns payload as plain JSON string (no execution)
+  PASS API sends nosniff + JSON content-type
+
+== 7. SQL INJECTION ==
+  PASS classic DROP TABLE in q → no crash
+  PASS SQLi in country filter → empty, not all rows
+  PASS SQLi in kind filter → falls back to house filter (no leak)
+  PASS SQLi auth bypass fails
+  PASS garbage numeric filters do not crash
+
+== 8. BOOST — COUNTRY TARGETING (free launch + Kenya M-Pesa) ==
+  PASS UK boost is FREE + instant (no payment)
+  PASS Kenya land boost → pending admin confirm
+  PASS Kenya browse returns boosted land on top
+  PASS seeker cannot boost
+  PASS admin boosting someone else’s listing blocked
+
+== 9. SEARCH + KIND FILTER (houses vs land) ==
+  PASS q search matches town name
+  PASS kind=land returns only land
+  PASS kind=house returns only houses
+  PASS unknown town → empty result (no error)
+
+== 10. IDOR (insecure direct object references) ==
+  PASS landlord cannot edit seller’s land listing
+  PASS cannot toggle someone else’s land listing
+  PASS cannot boost someone else’s land listing
+  PASS cannot delete someone else’s land listing
+  PASS cannot hide someone else’s land listing
+  PASS seeker cannot edit any listing
+
+== 11. CHAT (privacy + moderation safety) ==
+  PASS seeker opens chat on land listing
+  PASS re-opening returns the SAME conversation (no dupes)
+  PASS seller cannot chat on own land listing
+  PASS message sent
+  PASS sender can edit own message
+  PASS stranger cannot edit the message
+  PASS stranger cannot open the conversation
+  PASS stranger cannot delete-for-everyone
+  PASS sender can delete for everyone
+  PASS deleted message is a text-less tombstone
+
+== 12. RATE LIMITS ==
+  PASS registration flood blocked (12/hour)
+  PASS login brute force blocked
+
+== 13. PAYLOAD SIZE CAP ==
+  PASS 17 MB body rejected (413 or dropped)
+
+== 14. ADMIN HARD DELETE (incl. land) ==
+  PASS admin hard-deleted the listing
+  PASS deleted listing is GONE (404, not hidden)
+  PASS its chats are gone too
+  PASS deleting unknown user does not crash
+
+== 15. SESSION SECURITY ==
+  PASS valid token works
+  PASS logout ok
+  PASS token dead after logout
+  PASS forged token rejected
+
+== 16. SUSPENSION ENFORCEMENT (seller too) ==
+  PASS admin stats count land sellers
+  PASS admin suspended otherll
+  PASS suspended user blocked everywhere (403)
+  PASS admin suspended the land seller
+  PASS suspended seller cannot post land
+  PASS seller reinstated
+  PASS reinstated seller can post again
+  PASS admin hard-deleted suspended user
+  PASS deleted user cannot log in
+
+========================
+  93 passed, 0 failed
+========================

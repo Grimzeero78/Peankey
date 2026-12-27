@@ -15,7 +15,7 @@ const LBLANK = () => ({
 
 async function viewCreate(id) {
   if (!state.user) { location.hash = '#/login'; return; }
-  if (state.user.role !== 'LANDLORD') {
+  if (!isPoster(state.user)) {
     document.getElementById('view').innerHTML = emptyBox(t('ll_only_t'), t('ll_only_d'));
     return;
   }
@@ -53,12 +53,21 @@ async function viewCreate(id) {
     <label class="lbl">${label}</label>
     <input class="inp" data-k="${k}" type="${type}" ${type === 'number' ? 'min="0"' : ''} placeholder="${esc(ph || '')}" value="${esc(L[k] == null ? '' : L[k])}">`;
 
-  // ---- kind picker: a house to rent, or land for sale. First thing, one tap ----
+  // ---- kind picker: a house to rent, or land for sale. Two big cards — the
+  // wizard reshapes itself the moment you tap one ----
   const kindSel = () => `
     <label class="lbl">${esc(t('kind_q'))}</label>
-    <div class="seg" id="w-kind">
-      <button type="button" data-v="house" class="${L.kind !== 'land' ? 'on' : ''}">${esc(t('kind_house'))}</button>
-      <button type="button" data-v="land" class="${L.kind === 'land' ? 'on' : ''}">${esc(t('kind_land'))}</button>
+    <div class="kind-pick" id="w-kind">
+      <button type="button" data-v="house" class="kind-card${L.kind !== 'land' ? ' on' : ''}">
+        ${ic('home')}
+        <b>${esc(t('kind_house'))}</b>
+        <small>${esc(t('kind_house_d'))}</small>
+      </button>
+      <button type="button" data-v="land" class="kind-card${L.kind === 'land' ? ' on' : ''}">
+        ${ic('land')}
+        <b>${esc(t('kind_land'))}</b>
+        <small>${esc(t('kind_land_d'))}</small>
+      </button>
     </div>`;
 
   const countryBlock = () => `

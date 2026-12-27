@@ -523,7 +523,7 @@ export async function onRequest(context) {
       const b = await json_();
       const username = S(b.username).toLowerCase();
       const password = S(b.password);
-      const role = b.role === 'LANDLORD' ? 'LANDLORD' : 'SEEKER';
+      const role = b.role === 'LANDLORD' || b.role === 'SELLER' ? b.role : 'SEEKER';
       if (!/^[a-z0-9_]{3,20}$/.test(username)) return bad('Username must be 3–20 letters, numbers or underscore');
       const pwErr = pwError(password);
       if (pwErr) return bad(pwErr);
@@ -616,7 +616,7 @@ export async function onRequest(context) {
 
     // ============ LANDLORD VERIFICATION ============
     if (p0 === 'verify' && method === 'POST') {
-      const u = need(['LANDLORD']);
+      const u = need(['LANDLORD', 'SELLER']);
       if (!rateLimit('verify:' + u.id, 5, 3600_000)) return tooMany();
       const b = await json_();
       if (!isImg(b.docId) || !isImg(b.docOwn)) return bad('Upload both your ID photo and your ownership document photo');
@@ -670,7 +670,7 @@ export async function onRequest(context) {
       }
       // create
       if (!seg[1] && method === 'POST') {
-        const u = need(['LANDLORD']);
+        const u = need(['LANDLORD', 'SELLER']);
         const b = await json_();
         const { v, error } = listingCols(b);
         if (error) return bad(error);
@@ -711,7 +711,7 @@ export async function onRequest(context) {
       }
       // update
       if (seg[1] && !seg[2] && method === 'PUT') {
-        const u = need(['LANDLORD']);
+        const u = need(['LANDLORD', 'SELLER']);
         const id = N(seg[1]);
         const own = await env.DB.prepare('SELECT * FROM listings WHERE id = ?').bind(id).first();
         if (!own || own.ownerId !== u.id) return bad('Listing not found', 404);
@@ -741,7 +741,7 @@ export async function onRequest(context) {
       // delete (HARD) — wipes the listing and every trace: photos, chats,
       // favourites, reports, boosts, the row itself. Hide is the reversible one.
       if (seg[1] && !seg[2] && method === 'DELETE') {
-        const u = need(['LANDLORD', 'ADMIN']);
+        const u = need(['LANDLORD', 'SELLER', 'ADMIN']);
         const id = N(seg[1]);
         const own = await env.DB.prepare('SELECT * FROM listings WHERE id = ?').bind(id).first();
         if (!own) return bad('Listing not found', 404);
@@ -760,7 +760,7 @@ export async function onRequest(context) {
       // visibility — Hide/Show. hidden rows stay on My Listings but vanish from
       // every renter surface; Show flips them back. Owner-only, reversible.
       if (seg[1] && seg[2] === 'visibility' && method === 'POST') {
-        const u = need(['LANDLORD']);
+        const u = need(['LANDLORD', 'SELLER']);
         const id = N(seg[1]);
         const own = await env.DB.prepare('SELECT * FROM listings WHERE id = ?').bind(id).first();
         if (!own || own.ownerId !== u.id) return bad('Listing not found', 404);
@@ -773,7 +773,7 @@ export async function onRequest(context) {
       // body: { vacant: N }  -> exact vacant-unit count (status auto-derives: 0 = TAKEN)
       //       { status: 'TAKEN'|'AVAILABLE' } -> legacy: all taken / all vacant
       if (seg[1] && seg[2] === 'status' && method === 'POST') {
-        const u = need(['LANDLORD']);
+        const u = need(['LANDLORD', 'SELLER']);
         const id = N(seg[1]);
         const own = await env.DB.prepare('SELECT * FROM listings WHERE id = ?').bind(id).first();
         if (!own || own.ownerId !== u.id) return bad('Listing not found', 404);
@@ -825,7 +825,7 @@ export async function onRequest(context) {
       //     from this endpoint alone.
       //   · Anywhere else → free, one tap, active immediately.
       if (seg[1] && seg[2] === 'boost' && method === 'POST') {
-        const u = need(['LANDLORD']);
+        const u = need(['LANDLORD', 'SELLER']);
         const id = N(seg[1]);
         const own = await env.DB.prepare('SELECT * FROM listings WHERE id = ?').bind(id).first();
         if (!own || own.ownerId !== u.id || own.status === 'REMOVED') return bad('Listing not found', 404);
@@ -1102,6 +1102,7 @@ export async function onRequest(context) {
         const stats = {
           users: await one('SELECT COUNT(*) AS n FROM users'),
           landlords: await one("SELECT COUNT(*) AS n FROM users WHERE role = 'LANDLORD'"),
+          sellers: await one("SELECT COUNT(*) AS n FROM users WHERE role = 'SELLER'"),
           listings: await one("SELECT COUNT(*) AS n FROM listings WHERE status != 'REMOVED'"),
           available: await one("SELECT COUNT(*) AS n FROM listings WHERE status = 'AVAILABLE'"),
           verifications: await one("SELECT COUNT(*) AS n FROM users WHERE verify_status = 'PENDING'"),

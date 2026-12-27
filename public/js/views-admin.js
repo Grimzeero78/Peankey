@@ -22,6 +22,7 @@ async function viewAdmin(tab) {
     body.innerHTML = `<div class="stat-grid">
       <div class="stat"><div class="n">${s.users}</div><div class="k">${esc(t('st_users'))}</div></div>
       <div class="stat"><div class="n">${s.landlords}</div><div class="k">${esc(t('st_landlords'))}</div></div>
+      <div class="stat"><div class="n">${s.sellers || 0}</div><div class="k">${esc(t('st_sellers'))}</div></div>
       <div class="stat"><div class="n">${s.listings}</div><div class="k">${esc(t('st_listings'))}</div></div>
       <div class="stat"><div class="n">${s.available}</div><div class="k">${esc(t('st_avail_now'))}</div></div>
       <div class="stat"><div class="n">${s.verifications}</div><div class="k">${esc(t('st_verif_wait'))}</div></div>
@@ -173,7 +174,7 @@ async function viewAdmin(tab) {
       <div class="row-card" data-u="${u.id}">
         <div class="row-top"><div>
           <div class="row-title">${esc(u.name)} <span style="color:var(--ink3);font-weight:600">@${esc(u.username)}</span></div>
-          <div class="row-sub">${u.role === 'SEEKER' ? esc(t('role_renter')) : esc(u.role)} · ${esc(u.phone)} · ${esc(t('joined'))} ${fmtDate(u.created_at)}</div></div>
+          <div class="row-sub">${u.role === 'SEEKER' ? esc(t('role_renter')) : u.role === 'SELLER' ? esc(t('role_seller')) : u.role === 'LANDLORD' ? esc(t('role_landlord')) : esc(t('role_admin'))} · ${esc(u.phone)} · ${esc(t('joined'))} ${fmtDate(u.created_at)}</div></div>
           <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end">
             ${u.verify_status === 'APPROVED' ? `<span class="pill pill-g">${esc(t('verified'))}</span>` : ''}
             ${u.suspended ? `<span class="pill pill-r">${esc(t('suspended_b'))}</span>` : ''}

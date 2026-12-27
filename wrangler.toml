@@ -2,11 +2,14 @@ name = "peankey"
 compatibility_date = "2024-09-23"
 pages_build_output_dir = "public"
 
-# D1 BINDING — create the database named peankey-db in the Cloudflare dashboard
-# (Workers & Pages > D1 > Create), then paste its id below and re-run:
-#   npx wrangler pages deploy
-# Until then the site works but the API answers "Database not connected".
+# D1 BINDING (2 ways — either works, the app needs no other setup):
+#   A. Cloudflare dashboard: Workers & Pages > Peankey project > Settings > Bindings
+#      (or "Functions") > Add binding > D1: variable name = DB, database = peankey-db.
+#      Save + Deploy. Done — the schema builds itself on the first API hit.
+#   B. Paste the database UUID below (dashboard > D1 > peankey-db > copy ID), then:
+#      npx wrangler pages deploy --project-name=peankey --commit-dirty=true
+# Local dev works without it: npx wrangler pages dev public --d1 DB
 # [[d1_databases]]
 # binding = "DB"
 # database_name = "peankey-db"
-# database_id = "PASTE-PEANKEY-DB-ID-HERE"
+# database_id = "PASTE-PEANKEY-DB-UUID-HERE"
