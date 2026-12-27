@@ -129,6 +129,9 @@ async function refreshUnread() {
 // ---------- boot ----------
 (async function boot() {
   applyI18n(); // html lang + rtl direction before first paint
+  // non-en/sw users: the language pack must be in before the first view paints
+  // (no flash of English, no half-translated first screen)
+  try { await ensureLang(currentLang()); } catch (e) {}
   applyTheme(currentTheme()); // before first paint of the shell — respects the saved light/dark/system choice
   // cached country suffix paints instantly (last visit's country); /api/geo below corrects it
   try { const saved = localStorage.getItem('pk_cc'); if (saved) { state.cc = saved; applyCC(); } } catch (e) {}
