@@ -374,6 +374,11 @@ function listingCols(b, base) {
   }
   // kind: only two values ever enter the DB — anything else is a house
   if (out.kind !== undefined) out.kind = out.kind === 'land' ? 'land' : 'house';
+  // a land listing can never carry a house type (the wizard resets it, but an API
+  // client or a half-filled form must not store 'Studio' on a plot either)
+  const HOUSE_ONLY_TYPES = ['Single Room', 'Bedsitter', 'Studio', '1 Bedroom', '2 Bedroom', '3 Bedroom', '4+ Bedroom', 'Apartment', 'House', 'Villa'];
+  const effKind = out.kind !== undefined ? out.kind : (base && base.kind === 'land' ? 'land' : 'house');
+  if (effKind === 'land' && HOUSE_ONLY_TYPES.includes(out.ptype)) out.ptype = 'Plot';
   if (out.title !== undefined && out.title.length < 4) return { error: 'Title must be at least 4 characters' };
   if (out.rent !== undefined && out.rent < 1) return { error: out.kind === 'land' ? 'Enter the asking price' : 'Rent is required' };
   if (out.country !== undefined && !out.country) return { error: 'Choose the country' };
@@ -704,6 +709,10 @@ export async function onRequest(context) {
           v.units = 1; v.unitsVacant = 1; v.period = 'One-off (sale)'; v.deposit = 0;
           v.furnishing = 'Unfurnished'; v.floor = 'Ground'; v.bath = '1';
           v.tenantPref = 'Anyone'; v.pets = 'No'; v.wifi = 'Not available';
+          // server-side guarantee: rent-flavoured fields NEVER land on a sale row
+          // (schema defaults like water='Included in rent' are rental concepts)
+          v.water = ''; v.elec = ''; v.waterCost = ''; v.elecCost = ''; v.waterSched = '';
+          v.road = ''; v.landmark = ''; v.availableFrom = ''; v.terms = '';
         }
         // a fresh listing starts with every unit vacant — that is why it is being posted
         if (v.unitsVacant === undefined) v.unitsVacant = Math.max(1, N(v.units) || 1);
@@ -727,7 +736,12 @@ export async function onRequest(context) {
         const b = await json_();
         const { v, error } = listingCols(b, own);
         if (error) return bad(error);
-        if (v.kind === 'land') { v.units = 1; v.unitsVacant = 1; v.period = 'One-off (sale)'; }
+        if (v.kind === 'land') {
+          v.units = 1; v.unitsVacant = 1; v.period = 'One-off (sale)';
+          // same server-side guarantee on edit: a sale row never carries rent data
+          v.water = ''; v.elec = ''; v.waterCost = ''; v.elecCost = ''; v.waterSched = '';
+          v.road = ''; v.landmark = ''; v.availableFrom = ''; v.terms = '';
+        }
         // units shrank on edit -> never keep more vacancies than there are units
         if (v.units !== undefined && v.unitsVacant === undefined && own.unitsVacant != null && own.unitsVacant > v.units) v.unitsVacant = v.units;
         const keys = Object.keys(v);

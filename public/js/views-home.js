@@ -210,7 +210,7 @@ async function viewSearch() {
       <h3>${esc(t('f_kind'))}</h3><div class="chips" id="f-kind">${[['', 'k_any'], ['house', 'k_house'], ['land', 'k_land']].map(([v, k]) => `<button class="chip" data-v="${v}">${esc(t(k))}</button>`).join('')}</div>
       <h3>${esc(t('f_country'))}</h3><div class="chips" id="f-country">${['<button class="chip" data-v="">' + esc(t('anywhere')) + '</button>'].concat(COUNTRIES.map(c => `<button class="chip" data-v="${esc(c.n)}">${flagImg(c.n)} ${esc(c.n)}</button>`)).join('')}</div>
       ${SEARCH.country && REGIONS[SEARCH.country] ? `<h3>${esc(t('region_l'))}</h3><div class="chips" id="f-region">${['<button class="chip" data-v="">' + esc(t('region_all')) + '</button>'].concat(REGIONS[SEARCH.country].map(r => `<button class="chip" data-v="${esc(r)}">${esc(r)}</button>`)).join('')}</div>` : ''}
-      <h3>${esc(t('f_type'))}</h3><div class="chips" id="f-type">${['<button class="chip" data-v="">' + esc(t('any_t')) + '</button>'].concat(TYPES.map(tp => `<button class="chip" data-v="${esc(tp)}">${esc(tv(tp))}</button>`)).join('')}</div>
+      <h3>${esc(t('f_type'))}</h3>${SEARCH.kind ? `<div class="chips" id="f-type">${['<button class="chip" data-v="">' + esc(t('any_t')) + '</button>'].concat((SEARCH.kind === 'land' ? LAND_TYPES : TYPES).map(tp => `<button class="chip" data-v="${esc(tp)}">${esc(tv(tp))}</button>`)).join('')}</div>` : `<p class="hint-t">${esc(t('type_hint_pick_kind'))}</p>`}
       <h3>${esc(t('f_price'))}${SEARCH.country ? ' (' + esc(curSym(SEARCH.country) || curCode(SEARCH.country)) + ')' : ''}</h3>
       <div style="display:flex;gap:8px"><input class="inp" id="f-min" type="number" placeholder="${esc(t('f_min'))}" value="${esc(SEARCH.min)}" ${priceOn ? '' : 'disabled'}><input class="inp" id="f-max" type="number" placeholder="${esc(t('f_max'))}" value="${esc(SEARCH.max)}" ${priceOn ? '' : 'disabled'}></div>
       ${priceOn ? '' : `<p class="hint-t">${esc(t('f_country'))}: ${esc(t('anywhere'))}</p>`}
@@ -235,12 +235,14 @@ async function viewSearch() {
 
   const sel = (id, key) => {
     const box = v.querySelector(id);
+    if (!box) return; // type section only exists once a kind is picked
     [...box.children].forEach(c => { if (c.dataset.v === SEARCH[key]) c.classList.add('on'); });
     box.addEventListener('click', e => {
       const b = e.target.closest('.chip'); if (!b) return;
       [...box.children].forEach(c => c.classList.remove('on'));
       b.classList.add('on'); SEARCH[key] = b.dataset.v;
       if (key === 'country') { SEARCH.min = ''; SEARCH.max = ''; SEARCH.region = ''; viewSearch(); return; } // currency changed → re-render filter
+      if (key === 'kind') { SEARCH.ptype = ''; viewSearch(); return; } // type chips swap with the kind (land vs house)
       load();
     });
   };

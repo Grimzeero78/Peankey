@@ -70,6 +70,27 @@ async function viewCreate(id) {
       </button>
     </div>`;
 
+  // ---- the optional exact-spot map (shared by the house location step and the
+  // land basics step) — pin by tapping, searching or GPS, or skip it entirely ----
+  const pinBlock = () => `
+      <div class="sec-block" style="margin-top:14px;padding:13px">
+        <h3 style="font-size:14.5px">${ic('pin')} ${esc(t('pin_exact_t'))}</h3>
+        <p class="hint-t">${t('pin_exact_d')}</p>
+        <div id="pick-map" style="margin-top:10px;height:300px"></div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <input class="inp" id="pick-q" placeholder="${esc(t('pick_q_ph').replace('{t}', L.town || 'Dubai'))}" autocomplete="off">
+          <button class="btn btn-outline btn-sm" id="pick-go" type="button" style="flex:none">${ic('search')} ${esc(t('search_b'))}</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <button class="btn btn-outline btn-sm" id="pick-gps" type="button">${ic('pin')} ${esc(t('use_loc_cur'))}</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <input class="inp" id="pick-lat" placeholder="${esc(t('opt_lat'))}" value="${L.lat ?? ''}">
+          <input class="inp" id="pick-lng" placeholder="${esc(t('opt_lng'))}" value="${L.lng ?? ''}">
+        </div>
+        <p class="hint-t" id="pick-walk" style="margin-top:8px"></p>
+      </div>`;
+
   const countryBlock = () => `
       <label class="lbl">${esc(t('country_l'))} <span style="font-weight:500">${esc(t('country_note'))}</span></label>
       <button type="button" class="inp country-pick" id="cp-btn" style="display:flex;align-items:center;gap:10px;text-align:left">
@@ -103,23 +124,7 @@ async function viewCreate(id) {
       ${txt('area', t('area_l'), t('area_ph'))}
       ${txt('landmark', t('landmark_l'), t('landmark_ph'))}
       ${sel('road', t('road_l'), ROADS)}
-      <div class="sec-block" style="margin-top:14px;padding:13px">
-        <h3 style="font-size:14.5px">${ic('pin')} ${esc(t('pin_exact_t'))}</h3>
-        <p class="hint-t">${t('pin_exact_d')}</p>
-        <div id="pick-map" style="margin-top:10px;height:300px"></div>
-        <div style="display:flex;gap:8px;margin-top:10px">
-          <input class="inp" id="pick-q" placeholder="${esc(t('pick_q_ph').replace('{t}', L.town || 'Dubai'))}" autocomplete="off">
-          <button class="btn btn-outline btn-sm" id="pick-go" type="button" style="flex:none">${ic('search')} ${esc(t('search_b'))}</button>
-        </div>
-        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-          <button class="btn btn-outline btn-sm" id="pick-gps" type="button">${ic('pin')} ${esc(t('use_loc_cur'))}</button>
-        </div>
-        <div style="display:flex;gap:8px;margin-top:8px">
-          <input class="inp" id="pick-lat" placeholder="${esc(t('opt_lat'))}" value="${L.lat ?? ''}">
-          <input class="inp" id="pick-lng" placeholder="${esc(t('opt_lng'))}" value="${L.lng ?? ''}">
-        </div>
-        <p class="hint-t" id="pick-walk" style="margin-top:8px"></p>
-      </div>` },
+      ${pinBlock()}` },
     { t: t('w_pricing'), html: () => `
       ${txt('rent', t('rent_l') + (L.country ? ' (' + (curSym(L.country) || curCode(L.country)) + ' — ' + esc(L.country) + ')' : ''), '650', 'number')}
       ${sel('period', t('period_l'), PERIODS)}
@@ -175,55 +180,36 @@ async function viewCreate(id) {
       check: () => { if (L.photos.length < 3) return t('v_photos'); } },
   ];
 
-  // ================= LAND steps (6) — same wizard, land questions =================
+  // ================= LAND steps (3) — fast, sale-only questions =================
+  // Owner rule: posting land must be FAST. No rent-flavoured fields at all (no
+  // available-from, no water/electricity schedules, no terms textarea) — just
+  // what & where → price & papers → photos. The optional map pin lives on the
+  // first screen so a seller who wants it never hunts for it.
   const LAND_STEPS = [
-    { t: t('w_basics'), html: () => `
+    { t: t('w_land_basics'), html: () => `
       ${kindSel()}
       ${txt('title', t('title_l'), t('title_ph_land'))}
       ${sel('ptype', t('land_type_l'), LAND_TYPES)}
       ${txt('landSize', t('land_size_l'), t('land_size_ph'))}
-      ${countryBlock()}`,
-      check: () => { if ((L.title || '').trim().length < 4) return t('v_title'); if (!L.ptype) return t('v_ptype'); if (!(L.landSize || '').trim()) return t('v_land_size'); if (!L.country) return t('v_country'); if (regionsOf(L.country).length && !L.region) return t('v_region'); if (!(L.town || '').trim()) return t('v_city'); } },
-    { t: t('w_location'), html: () => `
+      ${countryBlock()}
       ${txt('area', t('area_l'), t('area_ph'))}
-      ${txt('landmark', t('landmark_l'), t('landmark_ph'))}
-      ${sel('road', t('road_l'), ROADS)}
-      <div class="sec-block" style="margin-top:14px;padding:13px">
-        <h3 style="font-size:14.5px">${ic('pin')} ${esc(t('pin_exact_t'))}</h3>
-        <p class="hint-t">${t('pin_exact_d')}</p>
-        <div id="pick-map" style="margin-top:10px;height:300px"></div>
-        <div style="display:flex;gap:8px;margin-top:10px">
-          <input class="inp" id="pick-q" placeholder="${esc(t('pick_q_ph').replace('{t}', L.town || 'Dubai'))}" autocomplete="off">
-          <button class="btn btn-outline btn-sm" id="pick-go" type="button" style="flex:none">${ic('search')} ${esc(t('search_b'))}</button>
-        </div>
-        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-          <button class="btn btn-outline btn-sm" id="pick-gps" type="button">${ic('pin')} ${esc(t('use_loc_cur'))}</button>
-        </div>
-        <div style="display:flex;gap:8px;margin-top:8px">
-          <input class="inp" id="pick-lat" placeholder="${esc(t('opt_lat'))}" value="${L.lat ?? ''}">
-          <input class="inp" id="pick-lng" placeholder="${esc(t('opt_lng'))}" value="${L.lng ?? ''}">
-        </div>
-        <p class="hint-t" id="pick-walk" style="margin-top:8px"></p>
-      </div>` },
-    { t: t('w_pricing'), html: () => `
+      ${pinBlock()}`,
+      check: () => { if ((L.title || '').trim().length < 4) return t('v_title'); if (!L.ptype) return t('v_ptype'); if (!(L.landSize || '').trim()) return t('v_land_size'); if (!L.country) return t('v_country'); if (regionsOf(L.country).length && !L.region) return t('v_region'); if (!(L.town || '').trim()) return t('v_city'); } },
+    { t: t('w_land_price'), html: () => `
       ${txt('rent', t('price_l') + (L.country ? ' (' + (curSym(L.country) || curCode(L.country)) + ' — ' + esc(L.country) + ')' : ''), '500000', 'number')}
       <p class="hint-t">${esc(t('land_price_hint'))}</p>
       <label class="check"><input type="checkbox" id="w-neg" ${L.negotiable ? 'checked' : ''}> ${esc(t('negotiable_check'))}</label>
-      <label class="lbl">${esc(t('terms_l'))}</label>
-      <textarea class="inp" data-k="terms" placeholder="${esc(t('terms_ph'))}"> ${esc(L.terms)}</textarea>`,
-      check: () => { if (!L.rent || Number(L.rent) < 1) return t('v_price'); if ((L.contactPhone || state.user.phone || '').replace(/[\s-]/g, '').length < 9) return t('v_phone'); } },
-    { t: t('w_land_t'), html: () => `
-      ${sel('water', t('land_water_l'), LAND_WATER)}
-      ${sel('elec', t('land_elec_l'), LAND_WATER)}
       ${sel('landDocs', t('land_docs_l'), LAND_DOCS, esc(t('land_docs_hint')))}
-      ${yesNo('fenced', t('land_fenced_q'))}` },
-    HOUSE_STEPS[6], // availability + contact — same for land
-    HOUSE_STEPS[7], // photos — same for land
+      ${yesNo('fenced', t('land_fenced_q'))}
+      ${txt('contactPhone', t('contact_l2'), t('contact_ph'))}
+      <div class="notice notice-g" style="margin-top:14px">${ic('shield')}<span>${esc(t('phone_priv'))}</span></div>`,
+      check: () => { if (!L.rent || Number(L.rent) < 1) return t('v_price'); if ((L.contactPhone || state.user.phone || '').replace(/[\s-]/g, '').length < 9) return t('v_phone'); } },
+    HOUSE_STEPS[7], // photos & publish — same for land
   ];
 
   const steps = () => L.kind === 'land' ? LAND_STEPS : HOUSE_STEPS;
   const stepKeys = () => L.kind === 'land'
-    ? ['w_basics', 'w_location', 'w_pricing', 'w_land_t', 'w_avail_contact', 'w_photos_pub']
+    ? ['w_land_basics', 'w_land_price', 'w_photos_pub']
     : ['w_basics', 'w_location', 'w_pricing', 'w_utilities', 'w_inside', 'sec_t', 'w_avail_contact', 'w_photos_pub'];
 
   function render() {
@@ -266,6 +252,10 @@ async function viewCreate(id) {
       const nv = b.dataset.v;
       if (nv === L.kind) return;
       L.kind = nv;
+      // the type list swaps with the kind (Plot vs Studio…) — reset it so the
+      // stored value always matches what the select is showing (a land listing
+      // must never carry a house type like "Studio" from a half-filled form)
+      L.ptype = nv === 'land' ? 'Plot' : 'Studio';
       if (nv === 'land') { L.period = 'One-off (sale)'; L.units = 1; L.landDocs = L.landDocs || 'Title deed'; }
       else { L.period = 'Per Month'; }
       step = 0; render();
@@ -320,7 +310,8 @@ async function viewCreate(id) {
       else L.security = L.security.filter(x => x !== val);
     };
 
-    if (step === 1) wireLocation();
+    // the pin map lives wherever the step renders it (house: step 2, land: step 1)
+    if (v.querySelector('#pick-map')) wireLocation();
     if (step === steps().length - 1) wirePhotos();
 
     const back = v.querySelector('#wz-back') || v.querySelector('#wz-cancel');
@@ -449,10 +440,11 @@ async function viewCreate(id) {
       const rows = L.kind === 'land' ? [
         [t('rev_title'), L.title], [t('land_type_l'), tv(L.ptype)], [t('land_size_l'), L.landSize],
         [t('location_t'), [L.region, L.town, L.country].filter(Boolean).join(', ')],
-        [t('area_s'), L.area ? L.area + (L.landmark ? ' — ' + L.landmark : '') : ''],
+        [t('area_s'), L.area || ''],
         [t('price_l'), L.rent ? cur(L.rent, L.country) : ''],
         [t('land_docs_l'), tv(L.landDocs)],
-        [t('avail_from'), L.availableFrom ? tv(L.availableFrom) : t('now_b')], [t('w_photos'), t('n_added').replace('{n}', L.photos.length)],
+        [t('land_fenced_q'), L.fenced === 'Yes' ? t('yes_b') : L.fenced === 'No' ? t('no_b') : ''],
+        [t('w_photos'), t('n_added').replace('{n}', L.photos.length)],
       ] : [
         [t('rev_title'), L.title], [t('type_l'), tv(L.ptype)], [t('location_t'), [L.region, L.town, L.country].filter(Boolean).join(', ')],
         [t('area_s'), L.area ? L.area + (L.landmark ? ' — ' + L.landmark : '') : ''],
@@ -484,6 +476,10 @@ async function viewCreate(id) {
       L.furnishing = 'Unfurnished'; L.floor = 'Ground'; L.bath = '1';
       L.tenantPref = 'Anyone'; L.pets = 'No'; L.wifi = 'Not available';
       L.security = L.fenced === 'Yes' ? ['Fenced'] : [];
+      // rent-flavoured fields never belong on a sale — cleared so no house-only
+      // surface, review row or detail line can ever show rent things on land
+      L.water = ''; L.elec = ''; L.waterCost = ''; L.elecCost = ''; L.waterSched = '';
+      L.road = ''; L.landmark = ''; L.availableFrom = ''; L.terms = '';
     }
     // clear costs that don't apply (keeps listings honest and tidy)
     if (L.water === 'Included in rent') L.waterCost = '';

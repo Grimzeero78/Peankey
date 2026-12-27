@@ -75,7 +75,7 @@ async function viewListing(id) {
         ${land ? `
         <div class="dcell"><div class="k">${esc(t('land_size_l'))}</div><div class="v">${esc(l.landSize || t('not_specified'))}</div></div>
         <div class="dcell"><div class="k">${esc(t('land_docs_l'))}</div><div class="v">${esc(tv(l.landDocs) || t('not_specified'))}</div></div>
-        <div class="dcell"><div class="k">${esc(t('road_l'))}</div><div class="v">${esc(tv(l.road))}</div></div>
+        <div class="dcell"><div class="k">${esc(t('land_fenced_q'))}</div><div class="v">${parseSecurity(l.security).includes('Fenced') ? t('yes_b') : t('no_b')}</div></div>
         ` : `
         <div class="dcell"><div class="k">${esc(t('units_l'))}</div><div class="v">${l.units}</div></div>
         <div class="dcell"><div class="k">${esc(t('vacant_now'))}</div><div class="v">${vac.full ? t('vac_zero') : (vac.u > 1 ? vac.v + ' / ' + vac.u : t('vac_this'))}</div></div>
@@ -83,7 +83,7 @@ async function viewListing(id) {
         <div class="dcell"><div class="k">${esc(t('floor_n'))}</div><div class="v">${esc(floorLabel(l.floor))}</div></div>
         <div class="dcell"><div class="k">${esc(t('road_l'))}</div><div class="v">${esc(tv(l.road))}</div></div>
         `}
-        <div class="dcell"><div class="k">${esc(t('avail_from'))}</div><div class="v">${fmtAvail(l.availableFrom)}</div></div>
+        ${land ? '' : `<div class="dcell"><div class="k">${esc(t('avail_from'))}</div><div class="v">${fmtAvail(l.availableFrom)}</div></div>`}
       </div></div>
 
       <div class="sec-block"><h3>${esc(t('location_t'))}</h3>
@@ -96,12 +96,7 @@ async function viewListing(id) {
         </div>` : `<p class="hint-t">${esc(t('no_pin_yet'))}</p>`}
       </div>
 
-      <div class="sec-block"><h3>${esc(t('utilities_t'))}</h3>
-        ${land ? `
-        ${kv(t('land_water_l'), esc(tv(l.water)))}
-        ${kv(t('land_elec_l'), esc(tv(l.elec)))}
-        ${kv(t('land_fenced_q'), y(parseSecurity(l.security).includes('Fenced') ? 'Yes' : 'No'))}
-        ` : `
+      ${land ? '' : `<div class="sec-block"><h3>${esc(t('utilities_t'))}</h3>
         ${kv(t('water_l'), esc(tv(l.water)) + (l.waterCost && l.water !== 'Included in rent' ? ' · ' + esc(l.waterCost) : ''))}
         ${l.water === 'Rationed' && l.waterSched ? kv(t('water_sched'), esc(l.waterSched)) : ''}
         ${kv(t('tank_l'), y(l.waterTank))}
@@ -109,8 +104,7 @@ async function viewListing(id) {
         ${kv(t('wifi_l'), esc(tv(l.wifi)) + (l.wifiCost && l.wifi === 'Available but paid separately' ? ' · ' + esc(l.wifiCost) : '') + (l.wifiProvider ? ' (' + esc(l.wifiProvider) + ')' : ''))}
         ${kv(t('garbage_l'), esc(tv(l.garbage)))}
         ${kv(t('backup_l'), esc(tv(l.backup)))}
-        `}
-      </div>
+      </div>`}
 
       ${land ? '' : `<div class="sec-block"><h3>${esc(t('inside_t'))}</h3>
         ${/^\d/.test(l.bath || '') ? kv(t('bath_l'), esc(l.bath)) : ''}
