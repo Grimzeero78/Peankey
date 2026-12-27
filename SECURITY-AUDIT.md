@@ -152,3 +152,24 @@ The v5 service worker cached every subresource opportunistically (`cache.put` on
 
 ### 7.5 Deployment note
 The GitHub → Cloudflare Pages build hook stopped firing (last git-triggered deploy 10:29 UTC). Deployments are done via `wrangler pages deploy public --project-name peankey --branch main` until the hook is restored (check the GitHub App connection in Cloudflare dashboard → Pages → peankey → Settings → Build & deployments).
+
+## 8. Land buyer fields + Google Maps pin flow (27 Dec 2026, later)
+
+### 8.1 Changes audited
+- Land wizard grew a dedicated "The plot — what buyers ask first" step: Water on site (Piped / Borehole / River / Not yet), Electricity on site (Connected / Transformer nearby / Not yet), Road access (Tarmac / Gravel-murram / Footpath / None), Fenced, Gated estate. The negotiable checkbox on land says **Price is negotiable** (the "Rent is negotiable" wording is house-only now).
+- Server: land rows accept land-flavoured water/elec/road; rental values AND the rental schema defaults ('Included in rent', 'Paved / tarmac') are stripped on POST and PUT — verified by suite assertions that a sale row can never carry rental wording.
+- `gated` rides inside the security JSON column next to `Fenced` — **no new DB column, no schema migration**.
+- Map: bundled Leaflet + vendor files + the Explore map page REMOVED. Wizard pin = paste a Google Maps share link (client parser reads @lat,lng / q= / ll= / !3d!4d; short maps.app.goo.gl links resolve server-side). Listing page = static 9-tile map card (Google tiles, OSM fallback) that opens Google Maps. Bottom nav is 4 tabs (Home / Search / Chats / Profile).
+- New endpoint `GET /api/geo/gmresolve?url=`: SSRF guard (Google share/map hosts ONLY — evil.example.com rejected, verified live), rate limit 30/h/IP, graceful "No pin found" error for pin-less links, redirect target host re-validated after following.
+- CSP img-src gained https://tile.openstreetmap.org (fallback tiles); sw.js CACHE bumped to v7 (old caches wiped on activate). `bare /geo` path check fixed so /geo/gmresolve is reachable.
+
+### 8.2 Verification
+- **White-hat suite (fresh local D1): 84 passed / 0 failed** — updated to the current product rules (FastLion7 password policy, international-format phone with local 07… REJECTED, min-1 photos with evil images FILTERED (svg/html never stored — checked via detail fetch), country-targeted boosts with the free-quota burn (2 free instant) then the 3rd Kenya boost goes PENDING → admin approve, UK-feed leak check with a newer London listing, legacy town-bt fallback, XSS/SQLi/IDOR/chat/rate-limit/session/suspension suites unchanged and green).
+- **Transaction chain (fresh local D1): 33/33** — land keeps water/elec/road/fence/gate, no rental junk anywhere, sale essentials intact, boost/verify/report/chat/vacancy chains green.
+- **Live suite: 68/68 core + cleanup** — 18 legacy QA listings from earlier suite runs deleted via owner login (suite password Fastrun7), sweep confirms **0 QA rows left; only the 2 real listings remain**.
+- **Live endpoint probes**: gmresolve long @link → {lat:-1.2920659,lng:36.8219462}; evil host → "Only Google Maps links can be resolved"; pin-less link → friendly "No pin found"; bare /geo unaffected.
+- **Browser e2e on production (390px)**: register land seller → 4-step land wizard (Land & where → The plot → Price & papers → Photos) → pasted `maps.google.com/@-1.3528,36.9328` pin parsed instantly ("Spot pinned", 9 tiles + red pin rendered, card links to Google Maps deep link) → review rows show Water/Electricity/Road/Fenced/Gated + "Price is negotiable" → published → detail page shows LAND badge, one-off price, static map card (9/9 tiles loaded, no CSP blocks), "The plot" section with all answers, no console errors.
+
+### 8.3 Notes
+- GitHub Dependabot reports 18 vulnerabilities on the repo — all in devDependencies (wrangler toolchain), none shipped to the site (Peankey's runtime bundle has zero npm dependencies).
+- The 2 remaining live listings are the user's own test listing(s) — untouched by design.
