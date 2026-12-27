@@ -37,6 +37,19 @@ land (basics, location, pricing, land details, contact, photos). Cards,
 detail pages, chats, the map and My Listings all render land properly
 (LAND badge, size chip, For sale / Sold).
 
+## Roles
+- **Renter** — finds houses and land, chats, favourites.
+- **Landlord** — posts houses/apartments to rent (verification → 5 listings).
+- **Land seller** — posts land for sale. Same powers as a landlord, land-first identity
+  (the register form and profile both show "Land seller"; a seller can also post a house).
+- **Admin** — created once at `/#/setup` (link appears on the login card while no admin exists).
+
+## Testing
+`node scripts/whitehat_test.mjs` — 93-check white-hat suite (SQLi, XSS, IDOR, role guards
+incl. the SELLER role, land listing validation, boost country targeting, rate limits,
+payload caps, sessions, suspension). Run against a fresh `npx wrangler pages dev public --d1 DB`.
+Latest evidence: `scripts/evidence-latest.txt` (93/93 PASS).
+
 ## Deploy (fresh account)
 1. `npx wrangler d1 create peankey-db` → paste the id into `wrangler.toml`
    (or create the database + bind it as `DB` in the Pages dashboard).
