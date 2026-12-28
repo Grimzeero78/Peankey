@@ -141,3 +141,6 @@
 ========================
   103 passed, 0 failed
 ========================
+
+== 11. MAPURL PROBE (local, fresh D1) ==
+  14 passed, 0 failed — plain place URL stored verbatim; evil/javascript links stripped; coords listing keeps pin; cards carry mapUrl; probe rows self-deleted

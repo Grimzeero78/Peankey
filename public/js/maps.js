@@ -34,6 +34,20 @@ function parseGmLink(raw) {
   return null;
 }
 
+// is this at least a Google Maps link? (google.com/maps / maps.google.* / goo.gl
+// short share links) — the wizard accepts ANY copied Google Maps link even when
+// no coordinates can be read out of it; the buyer still gets a working
+// "View on Google Maps" button on the listing.
+function isGmUrl(raw) {
+  try {
+    const u = new URL(String(raw || '').trim());
+    const h = u.hostname.toLowerCase();
+    if (u.protocol !== 'https:') return false;
+    return h === 'maps.google.com' || h === 'maps.app.goo.gl' || h === 'goo.gl' ||
+      h.endsWith('.google.com') || h.endsWith('.goo.gl');
+  } catch (e) { return false; }
+}
+
 // official free deep-links — these open the REAL Google Maps app/site
 const gmapsUrl = (lat, lng) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
 const gmapsDir = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;

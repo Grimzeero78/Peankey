@@ -189,3 +189,21 @@ The GitHub → Cloudflare Pages build hook stopped firing (last git-triggered de
 - **Deliberately did NOT run the row-creating live suite on prod this round** (owner asked for test users to be removed; the live suite self-deletes listings but leaves throwaway accounts). Prod-specific surface verified read-only: setup closed (admin claimed), geo, settings/paybill, listing detail, v9 SW, new JS grep-verified live.
 - Browser smoke on prod: home sections near-you→country→boosted→newest, 48 Kenya county chips paint instantly (no spinner), detail page Google Maps card + "Open in Google Maps", search region chips, brand "PEANKEY" clean; no console errors. Full land wizard e2e (typed Nanyuki region, comma price, GM link pin, publish, detail) exercised on local dev, no console errors.
 - Dependabot: 18 vulns — devDependencies only (unchanged from last audit).
+
+## 10 — UX round 4 (2026-12-28): "copy the URL" always works + Search Console meta tag
+
+### 10.1 User report
+The Google Maps paste step rejected links with "That link has no pin in it…" ("no location is pinned"). The only flow that worked for the owner was copying the URL straight from Google Maps — often a place URL with NO coordinates inside (nothing was press-and-held, so no pin was dropped).
+
+### 10.2 Fix (owner's rule: copying the link must ALWAYS work)
+- **Any https Google Maps link is accepted** (`isGmUrl`: google.com / maps.google.com / goo.gl hosts). Coordinates-first as before: `@lat,lng`, `!3d!4d`, `q=` params, server-side gmresolve for short share links. When NO coordinates can be read, the link is saved as-is in the NEW `listings.mapUrl` column and the wizard shows "Link saved — buyers will see a View on Google Maps button" — never an error.
+- **Detail page**: with coords → static map card (unchanged); WITHOUT coords but with mapUrl → dashed "Open in Google Maps" card (click-through to the pasted link); neither → old "not pinned yet" hint. Wizard preview mirrors both states.
+- **Guide reworded (EN+SW)**: step 2 is now "search the place name OR press & hold to drop a pin", step 3 "copy the link — Share → Copy link, or just copy the link at the top". The plain copy-URL path is first-class, not a failure.
+- **Server (schema v10 → v11)**: `mapUrl TEXT NOT NULL DEFAULT ''` via the proven ALTER migration (runs on first API hit). Only https links on Google hosts are ever stored (javascript:/evil.example.com stripped server-side — XSS door closed); cap 400 chars. CARD_COLS + detail `SELECT l.*` carry it to cards and detail.
+- **Search Console**: `<meta name="google-site-verification" content="itMaFFW…">` filled into public/index.html (empty placeholder shipped in round 3).
+- sw CACHE v9 → v10 (installed PWAs pull the new JS).
+
+### 10.3 Verification
+- White-hat suite on fresh local D1: **103/103 PASS**. Transaction chain: **33/33 PASS**. New mapUrl probe suite: **14/14 PASS** (plain place URL stored verbatim, lat/lng stay null, public card carries mapUrl, coords listing keeps pin, evil-domain stripped to '', javascript: stripped on PUT, probe rows self-deleted).
+- node --check on all six touched files. gmresolve untouched (SSRF guard intact — it only ever fetches Google hosts).
+- Prod verified read-only after deploy (owner's no-test-users rule): meta tag in served HTML, gm_saved/isGmUrl/mapUrl grep in served JS, v10 SW, schema migration implicitly verified by posting-free API checks.

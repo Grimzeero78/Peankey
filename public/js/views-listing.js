@@ -95,7 +95,11 @@ async function viewListing(id) {
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
           <a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="${gmapsLink}">${ic('pin')} ${esc(t('open_gmaps'))}</a>
           <a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="${dirLink}">${ic('send')} ${esc(t('directions'))}</a>
-        </div>` : `<p class="hint-t">${esc(t('no_pin_yet'))}</p>`}
+        </div>` : l.mapUrl ? `
+        <a class="gm-shot" target="_blank" rel="noopener" href="${esc(l.mapUrl)}" style="display:flex;align-items:center;justify-content:center;gap:8px;border-radius:14px;height:92px;border:1px dashed var(--line);background:var(--panel);text-decoration:none;color:var(--ink);font-weight:700;font-size:14.5px">
+          ${ic('pin')} ${esc(t('open_gmaps'))}
+        </a>
+        <p class="hint-t" style="margin-top:7px">${esc(t('loc_card_d'))}</p>` : `<p class="hint-t">${esc(t('no_pin_yet'))}</p>`}
       </div>
 
       ${land ? `<div class="sec-block"><h3>${esc(t('w_land_plot'))}</h3>

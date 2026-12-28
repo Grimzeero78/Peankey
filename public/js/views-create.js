@@ -8,7 +8,7 @@ const grpMoney = d => { const s = String(d == null ? '' : d).replace(/[^\d]/g, '
 const LBLANK = () => ({
   kind: 'house', title: '', ptype: 'Studio', landSize: '', landDocs: 'Title deed', fenced: 'No', gated: 'No',
   units: 1, furnishing: 'Unfurnished', floor: 'Ground',
-  country: '', region: '', regionOther: '', town: '', area: '', landmark: '', lat: null, lng: null, road: 'Paved / tarmac',
+  country: '', region: '', regionOther: '', town: '', area: '', landmark: '', lat: null, lng: null, mapUrl: '', road: 'Paved / tarmac',
   rent: '', period: 'Per Month', deposit: '', fees: 'None', negotiable: false, terms: '',
   water: 'Included in rent', waterCost: '', waterSched: '', waterTank: 'No',
   elec: 'Own meter', elecCost: '', wifi: 'Not available', wifiCost: '', wifiProvider: '',
@@ -424,15 +424,28 @@ async function viewCreate(id) {
     const linkIn = v.querySelector('#gm-link');
     if (!statusEl || !prev || !linkIn) return;
     const paint = () => {
-      if (L.lat == null || L.lng == null) { prev.innerHTML = ''; return; }
-      prev.innerHTML = `
+      if (L.lat != null && L.lng != null) {
+        prev.innerHTML = `
         <a class="gm-shot" href="${gmapsUrl(L.lat, L.lng)}" target="_blank" rel="noopener" style="display:block;position:relative;overflow:hidden;border-radius:12px;height:190px;border:1px solid var(--line);background:var(--panel)">
           ${staticMapHTML(L.lat, L.lng, { zoom: 16 })}
           <span style="position:absolute;left:10px;bottom:10px;background:#fff;color:#111;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.25);display:inline-flex;align-items:center;gap:6px">${ic('pin')} ${esc(t('open_gmaps'))}</span>
         </a>`;
+        return;
+      }
+      if (L.mapUrl) {
+        // a copied Google Maps link with no coordinates inside — still accepted:
+        // buyers get a working "Open in Google Maps" card on the listing
+        prev.innerHTML = `
+        <a class="gm-shot" href="${esc(L.mapUrl)}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;height:88px;border:1px dashed var(--line);background:var(--panel);text-decoration:none;color:var(--ink);font-weight:700;font-size:14px">
+          ${ic('pin')} ${esc(t('open_gmaps'))}
+        </a>`;
+        return;
+      }
+      prev.innerHTML = '';
     };
     const setPos = (lat, lng) => {
       L.lat = +(+lat).toFixed(6); L.lng = +(+lng).toFixed(6);
+      L.mapUrl = ''; // a real pin beats a plain link — the deep link comes from the coords
       statusEl.innerHTML = `${ic('check')} ${esc(t('gm_pinned'))}`;
       paint();
     };
@@ -448,8 +461,17 @@ async function viewCreate(id) {
           if (r.ok && r.lat != null) hit = { lat: r.lat, lng: r.lng };
         } catch (e) {}
       }
-      if (!hit) { toast(t('gm_bad'), true); return; }
-      setPos(hit.lat, hit.lng);
+      if (hit) { setPos(hit.lat, hit.lng); return; }
+      // coordinates or not — ANY copied Google Maps link is accepted (the owner's
+      // rule: "copy the url" must always work). The link is stored as-is and the
+      // listing gets a working "View on Google Maps" button.
+      if (isGmUrl(raw)) {
+        L.lat = null; L.lng = null; L.mapUrl = raw;
+        statusEl.innerHTML = `${ic('check')} ${esc(t('gm_saved'))}`;
+        paint();
+        return;
+      }
+      toast(t('gm_bad'), true);
     };
     v.querySelector('#gm-use').onclick = useLink;
     linkIn.addEventListener('change', useLink); // paste + leave the field = parse instantly
@@ -465,6 +487,9 @@ async function viewCreate(id) {
     };
     if (L.lat != null && L.lng != null) {
       statusEl.innerHTML = `${ic('check')} ${esc(t('gm_pinned'))}`;
+      paint();
+    } else if (L.mapUrl) {
+      statusEl.innerHTML = `${ic('check')} ${esc(t('gm_saved'))}`;
       paint();
     }
   }

@@ -142,6 +142,7 @@ CREATE TABLE IF NOT EXISTS listings (
   landmark TEXT NOT NULL DEFAULT '',
   lat REAL,
   lng REAL,
+  mapUrl TEXT NOT NULL DEFAULT '',
   road TEXT NOT NULL DEFAULT 'Paved / tarmac',
   rent INTEGER NOT NULL,
   period TEXT NOT NULL DEFAULT 'Per Month',
@@ -259,7 +260,7 @@ INSERT OR IGNORE INTO settings (key, value) VALUES ('paybill_name','Isaac Bridge
 `;
 
 let schemaReady = null;
-const SCHEMA_VER = '10';
+const SCHEMA_VER = '11';
 // owner decision: the free-plan "2" is a BOOST allowance, not a posting cap —
 // landlords/sellers post as many listings as they like; every user gets
 // FREE_BOOSTS free boosts (after that Kenya boosts cost KES 200, abroad stays free)
@@ -345,6 +346,13 @@ async function ensureSchema(env) {
         //   ones go through the KES 200 paybill flow as before.
         try { await env.DB.prepare('ALTER TABLE boosts ADD COLUMN free INTEGER NOT NULL DEFAULT 0').run(); } catch (e) { /* column already exists */ }
       }
+      if (ver < 11) {
+        // v11 — Google Maps link stored as-is: the wizard accepts ANY copied Google
+        //   Maps URL. A link that carries coordinates still pins the map; a plain
+        //   copied link (no pin dropped) is saved here and buyers get a working
+        //   "View on Google Maps" button. Never rejected for "no pin" again.
+        try { await env.DB.prepare("ALTER TABLE listings ADD COLUMN mapUrl TEXT NOT NULL DEFAULT ''").run(); } catch (e) { /* column already exists */ }
+      }
       await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('schema_ver','" + SCHEMA_VER + "')").run();
     })().catch(e => { schemaReady = null; throw e; });
   }
@@ -377,6 +385,16 @@ function listingCols(b, base) {
   if (b.wifi !== undefined) out.wifi = S(b.wifi);
   if (b.lat !== undefined) out.lat = b.lat === '' || b.lat === null ? null : N(b.lat);
   if (b.lng !== undefined) out.lng = b.lng === '' || b.lng === null ? null : N(b.lng);
+  if (b.mapUrl !== undefined) {
+    // only https Google Maps links are ever stored (rendered as an href on the
+    // detail page — a non-Google or javascript: value would be an XSS door)
+    let mu = S(b.mapUrl).slice(0, 400);
+    let gm = false;
+    try { const u = new URL(mu); const h = u.hostname.toLowerCase();
+      gm = u.protocol === 'https:' && (h === 'maps.google.com' || h === 'maps.app.goo.gl' || h === 'goo.gl' || h.endsWith('.google.com') || h.endsWith('.goo.gl'));
+    } catch (e) {}
+    out.mapUrl = gm ? mu : '';
+  }
   if (b.security !== undefined) {
     out.security = JSON.stringify(Array.isArray(b.security) ? b.security.map(S).filter(Boolean) : []);
   }
@@ -410,7 +428,7 @@ async function attachThumbs(env, rows, keyField = 'id', outField = 'thumb') {
   return rows;
 }
 
-const CARD_COLS = `l.id, l.title, l.kind, l.ptype, l.landSize, l.landDocs, l.units, l.unitsVacant, l.rent, l.period, l.town, l.country, l.region, l.area, l.landmark, l.lat, l.lng,
+const CARD_COLS = `l.id, l.title, l.kind, l.ptype, l.landSize, l.landDocs, l.units, l.unitsVacant, l.rent, l.period, l.town, l.country, l.region, l.area, l.landmark, l.lat, l.lng, l.mapUrl,
   l.furnishing, l.water, l.elec, l.wifi, l.bath, l.kitchen, l.ensuite, l.parking, l.backup, l.garbage, l.tenantPref, l.availableFrom,
   l.status, l.views, l.boostedUntil, l.createdAt, l.hidden, o.verify_status AS ownerVerified`;
 
