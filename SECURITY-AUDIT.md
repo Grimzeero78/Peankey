@@ -173,3 +173,19 @@ The GitHub → Cloudflare Pages build hook stopped firing (last git-triggered de
 ### 8.3 Notes
 - GitHub Dependabot reports 18 vulnerabilities on the repo — all in devDependencies (wrangler toolchain), none shipped to the site (Peankey's runtime bundle has zero npm dependencies).
 - The 2 remaining live listings are the user's own test listing(s) — untouched by design.
+
+## 9 — UX round 3 (2026-12-28): money commas, "Other — type it" county, Google Maps how-to, Town/location, near-you-first home
+
+### 9.1 What shipped (commit c7d85a5 + brand fix)
+- **Money inputs group with commas while typing** (rent, land asking price, deposit, utility costs): text input + numeric keypad, digits regroup live (`1500000` → `1,500,000`), L keeps raw digits — backend value unchanged. Land price cap raised 10,000,000 → 2,000,000,000 (old clamp silently repriced expensive plots); house rent still capped at 10M (both asserted in suite).
+- **County select: "Other — type it"** — picking it reveals a free-text box whose value IS the region (edit flow re-selects Other for previously typed names). `region=Nanyuki` search matches region OR town; q search finds the town too (suite-asserted). Nanyuki + 16 more Kenyan market towns added to the gazetteer (town autocomplete, GPS nearest-town, town near-you feed).
+- **Google Maps how-to**: 4-step numbered guide ("Open the app → press & hold the spot → Share → Copy link → paste here") rendered directly in the pin block, EN + SW.
+- **"City" label removed** → "Town / location" (placeholder now e.g. Nanyuki, Nakuru, London); backend error wording updated.
+- **Home feed order: near-you FIRST, then your country**, then boosted, then newest worldwide. Near-you = GPS 7 km radius, falling back to the renter's town feed (dedicated server query, region OR town match), else the share-location invite. Feed country now follows the same tune as the hero chips (hand pick > profile > GPS > edge).
+- **Brand bug fix**: the edge-country suffix painted straight after the wordmark — visitors read "PEANKEYHK"/"PEANKEYKE" as one broken brand. Suffix removed from splash, topbars and auth cards (state.cc retained for near-you/language tuning only).
+
+### 9.2 Verification
+- White-hat suite on fresh local D1: **103/103 PASS** (7 new assertions: 25M land price stored verbatim, typed region stored + searchable via region= and q=, house cap 10M intact, town error wording, free-boost-quota land boost flow 1→2→pending, min-1 photo evil-drop semantics). 4 stale expectations in the committed suite (min-3 photo era + pre-free-boost era) modernised to current product truth.
+- **Deliberately did NOT run the row-creating live suite on prod this round** (owner asked for test users to be removed; the live suite self-deletes listings but leaves throwaway accounts). Prod-specific surface verified read-only: setup closed (admin claimed), geo, settings/paybill, listing detail, v9 SW, new JS grep-verified live.
+- Browser smoke on prod: home sections near-you→country→boosted→newest, 48 Kenya county chips paint instantly (no spinner), detail page Google Maps card + "Open in Google Maps", search region chips, brand "PEANKEY" clean; no console errors. Full land wizard e2e (typed Nanyuki region, comma price, GM link pin, publish, detail) exercised on local dev, no console errors.
+- Dependabot: 18 vulns — devDependencies only (unchanged from last audit).
