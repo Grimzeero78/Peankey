@@ -1,8 +1,14 @@
 // Peankey — create/edit listing wizard (houses AND land)
+// MONEY_KEYS — money inputs are plain text fields that group digits with commas
+// while you type (1,500,000) so nobody has to count zeros. L always keeps the RAW
+// digits; the commas live only in what the user sees.
+const MONEY_KEYS = ['rent', 'deposit', 'waterCost', 'elecCost', 'wifiCost'];
+const grpMoney = d => { const s = String(d == null ? '' : d).replace(/[^\d]/g, '').slice(0, 12); return s ? Number(s).toLocaleString('en-US') : ''; };
+
 const LBLANK = () => ({
   kind: 'house', title: '', ptype: 'Studio', landSize: '', landDocs: 'Title deed', fenced: 'No', gated: 'No',
   units: 1, furnishing: 'Unfurnished', floor: 'Ground',
-  country: '', region: '', town: '', area: '', landmark: '', lat: null, lng: null, road: 'Paved / tarmac',
+  country: '', region: '', regionOther: '', town: '', area: '', landmark: '', lat: null, lng: null, road: 'Paved / tarmac',
   rent: '', period: 'Per Month', deposit: '', fees: 'None', negotiable: false, terms: '',
   water: 'Included in rent', waterCost: '', waterSched: '', waterTank: 'No',
   elec: 'Own meter', elecCost: '', wifi: 'Not available', wifiCost: '', wifiProvider: '',
@@ -39,6 +45,10 @@ async function viewCreate(id) {
     if (L.kitchen === 'Own') L.kitchen = 'Yes';
     if (L.bath === 'Ensuite (own)') { L.ensuite = 'Yes'; L.bath = '1'; }
     if (L.bed === 'Yes' && L.furnishing === 'Unfurnished') L.furnishing = 'Semi-furnished';
+    // a region typed by hand ("Nanyuki", "Kitengela"…) is not in the county list —
+    // put the edit form back on the "Other — type it" option with the name filled in
+    const rgs = regionsOf(L.country);
+    if (L.region && rgs.length && !rgs.includes(L.region)) { L.regionOther = L.region; L.region = '__o'; }
     editingId = id;
   }
   let step = 0;
@@ -50,9 +60,16 @@ async function viewCreate(id) {
     <label class="lbl">${label}</label>
     <select class="inp" data-k="${k}">${opts.map(o => `<option value="${esc(o)}" ${L[k] === o ? 'selected' : ''}>${esc(tv(o))}</option>`).join('')}</select>
     ${hint ? `<p class="hint-t">${hint}</p>` : ''}`;
-  const txt = (k, label, ph, type = 'text') => `
+  const txt = (k, label, ph, type = 'text') => {
+    // money fields: text input with numeric keypad — commas are drawn for the
+    // user while typing so "1,500,000" reads as one-million-five-hundred-thousand
+    if (MONEY_KEYS.includes(k)) return `
+    <label class="lbl">${label}</label>
+    <input class="inp" data-k="${k}" type="text" inputmode="numeric" autocomplete="off" placeholder="${esc(ph || '')}" value="${esc(grpMoney(L[k]))}">`;
+    return `
     <label class="lbl">${label}</label>
     <input class="inp" data-k="${k}" type="${type}" ${type === 'number' ? 'min="0"' : ''} placeholder="${esc(ph || '')}" value="${esc(L[k] == null ? '' : L[k])}">`;
+  };
   // land selects show an honest "Not specified" option while the seller has not
   // picked a value — a select that silently adopts its first option would LIE
   // about the plot (old listings edited after the update stay blank until picked)
@@ -88,6 +105,15 @@ async function viewCreate(id) {
       <div class="sec-block" style="margin-top:14px;padding:13px">
         <h3 style="font-size:14.5px">${ic('pin')} ${esc(t('gm_t'))}</h3>
         <p class="hint-t">${t('gm_d')}</p>
+        <div class="gm-how">
+          <b>${ic('pin')} ${esc(t('gm_how_t'))}</b>
+          <ol>
+            <li>${t('gm_s1')}</li>
+            <li>${t('gm_s2')}</li>
+            <li>${t('gm_s3')}</li>
+            <li>${t('gm_s4')}</li>
+          </ol>
+        </div>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
           <button class="btn btn-outline btn-sm" id="gm-open" type="button">${ic('pin')} ${esc(t('gm_open'))}</button>
           <button class="btn btn-outline btn-sm" id="pick-gps" type="button">${ic('search')} ${esc(t('use_loc_cur'))}</button>
@@ -110,7 +136,11 @@ async function viewCreate(id) {
         <option value="" ${!L.region ? 'selected' : ''}>${esc(t('region_ph'))}</option>
         ${regionsOf(L.country).map(r => `<option value="${esc(r)}" ${L.region === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}
         <option value="__o" ${L.region === '__o' ? 'selected' : ''}>${esc(t('region_other'))}</option>
-      </select>` : ''}
+      </select>
+      <div id="region-other-box" style="display:${L.region === '__o' ? '' : 'none'};margin-top:8px">
+        <input class="inp" data-k="regionOther" maxlength="60" placeholder="${esc(t('region_other_ph'))}" value="${esc(L.regionOther || '')}">
+        <p class="hint-t">${esc(t('region_other_hint'))}</p>
+      </div>` : ''}
       <label class="lbl">${esc(t('city_l'))}</label>
       <input class="inp" data-k="town" list="city-list" placeholder="${esc(t('city_ph'))}" value="${esc(L.town == null ? '' : L.town)}">
       <datalist id="city-list">${CITIES.map(c => `<option value="${esc(c.n)}">${esc(c.c)}</option>`).join('')}</datalist>
@@ -137,9 +167,9 @@ async function viewCreate(id) {
       ${sel('road', t('road_l'), ROADS)}
       ${pinBlock()}` },
     { t: t('w_pricing'), html: () => `
-      ${txt('rent', t('rent_l') + (L.country ? ' (' + (curSym(L.country) || curCode(L.country)) + ' — ' + esc(L.country) + ')' : ''), '650', 'number')}
+      ${txt('rent', t('rent_l') + (L.country ? ' (' + (curSym(L.country) || curCode(L.country)) + ' — ' + esc(L.country) + ')' : ''), '8,500')}
       ${sel('period', t('period_l'), PERIODS)}
-      ${txt('deposit', t('deposit_l') + (L.country ? ' (' + (curSym(L.country) || curCode(L.country)) + ')' : '') + ' — optional', t('dep_ph'), 'number')}
+      ${txt('deposit', t('deposit_l') + (L.country ? ' (' + (curSym(L.country) || curCode(L.country)) + ')' : '') + ' — optional', t('dep_ph'))}
       ${txt('fees', t('fees_l'), t('fees_ph').replace('{s}', curSym(L.country) || '$'))}
       <label class="check"><input type="checkbox" id="w-neg" ${L.negotiable ? 'checked' : ''}> ${esc(t('negotiable_check'))}</label>
       <label class="lbl">${esc(t('terms_l'))}</label>
@@ -218,7 +248,7 @@ async function viewCreate(id) {
       ${yesNo('fenced', t('land_fenced_q'))}
       ${yesNo('gated', t('gated_q'))}` },
     { t: t('w_land_price'), html: () => `
-      ${txt('rent', t('price_l') + (L.country ? ' (' + (curSym(L.country) || curCode(L.country)) + ' — ' + esc(L.country) + ')' : ''), '500000', 'number')}
+      ${txt('rent', t('price_l') + (L.country ? ' (' + (curSym(L.country) || curCode(L.country)) + ' — ' + esc(L.country) + ')' : ''), '1,500,000')}
       <p class="hint-t">${esc(t('land_price_hint'))}</p>
       <label class="check"><input type="checkbox" id="w-neg" ${L.negotiable ? 'checked' : ''}> ${esc(t('land_neg_check'))}</label>
       ${sel('landDocs', t('land_docs_l'), LAND_DOCS, esc(t('land_docs_hint')))}
@@ -296,10 +326,28 @@ async function viewCreate(id) {
     // bind generic inputs
     v.querySelectorAll('[data-k]').forEach(el => {
       const k = el.dataset.k;
+      // money fields keep RAW digits in L; the commas are drawn only in the field
+      if (MONEY_KEYS.includes(k)) {
+        el.addEventListener('input', () => {
+          const digits = (el.value || '').replace(/[^\d]/g, '').slice(0, 12);
+          const grp = digits ? Number(digits).toLocaleString('en-US') : '';
+          if (el.value !== grp) el.value = grp;
+          L[k] = digits;
+        });
+        return;
+      }
       const ev = el.tagName === 'SELECT' || el.type === 'date' ? 'change' : 'input';
       // a select always LOOKS selected — adopt its visible value so validation matches what the user sees
       if (el.tagName === 'SELECT' && !L[k]) L[k] = el.value;
       el.addEventListener(ev, () => { L[k] = el.value; });
+    });
+    // county list has no Nanyuki? "Other — type it" reveals a free-text box that
+    // becomes the listing's county/area so ANY place name can be used
+    const regSel = v.querySelector('[data-k="region"]');
+    const regBox = v.querySelector('#region-other-box');
+    if (regSel && regBox) regSel.addEventListener('change', () => {
+      regBox.style.display = regSel.value === '__o' ? '' : 'none';
+      if (regSel.value === '__o') { const i = regBox.querySelector('input'); if (i) setTimeout(() => i.focus(), 0); }
     });
     v.querySelectorAll('.seg[data-k]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.onclick = () => {
       seg.querySelectorAll('button').forEach(x => x.classList.remove('on'));
@@ -359,6 +407,9 @@ async function viewCreate(id) {
       if (step === last) publish(); else { step++; render(); window.scrollTo({ top: 0 }); }
     };
   }
+
+  // the region that gets SAVED — the picked county, or the name typed by hand
+  const regionVal = () => L.region === '__o' ? (L.regionOther || '').trim() : (L.region || '');
 
   function validate(s) {
     const STEPS = steps();
@@ -450,7 +501,7 @@ async function viewCreate(id) {
       const rv = v.querySelector('#w-review'); if (!rv) return;
       const rows = L.kind === 'land' ? [
         [t('rev_title'), L.title], [t('land_type_l'), tv(L.ptype)], [t('land_size_l'), L.landSize],
-        [t('location_t'), [L.region, L.town, L.country].filter(Boolean).join(', ')],
+        [t('location_t'), [regionVal(), L.town, L.country].filter(Boolean).join(', ')],
         [t('area_s'), L.area || ''],
         [t('price_l'), L.rent ? cur(L.rent, L.country) : ''],
         [t('land_neg_check'), L.negotiable ? t('yes_b') : ''],
@@ -460,7 +511,7 @@ async function viewCreate(id) {
         [t('gated_q'), L.gated === 'Yes' ? t('yes_b') : ''],
         [t('w_photos'), t('n_added').replace('{n}', L.photos.length)],
       ] : [
-        [t('rev_title'), L.title], [t('type_l'), tv(L.ptype)], [t('location_t'), [L.region, L.town, L.country].filter(Boolean).join(', ')],
+        [t('rev_title'), L.title], [t('type_l'), tv(L.ptype)], [t('location_t'), [regionVal(), L.town, L.country].filter(Boolean).join(', ')],
         [t('area_s'), L.area ? L.area + (L.landmark ? ' — ' + L.landmark : '') : ''],
         [t('rent_l'), L.rent ? cur(L.rent, L.country) + ' / ' + perLong(L.period) : ''],
         [t('deposit_l'), L.deposit ? cur(L.deposit, L.country) : t('none_b')],
@@ -481,7 +532,8 @@ async function viewCreate(id) {
     const bHtml = b.innerHTML;
     b.disabled = true; b.textContent = editingId ? t('saving') : t('publishing');
     if (!L.contactPhone) L.contactPhone = state.user.phone || '';
-    if (L.region === '__o') L.region = ''; // "Other / not listed" stores empty — town still locates it
+    // "Other — type it": the typed name IS the region (never store the __o marker)
+    L.region = regionVal();
     if (L.kind === 'land') {
       // land: price is the asking price, period is one-off, and the house-only
       // fields carry neutral defaults so nothing house-shaped ever renders

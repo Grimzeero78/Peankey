@@ -39,10 +39,12 @@ async function viewHome() {
   const gen = routeGen;
   const myTown = getMyTown();
   const hasPos = !!getMyPos();
-  const myC = myCountryName();
-  const myF = myC ? flagImg(myC) : '🌍';
   // ---- top chips: regions of the visitor's country once we know it, all countries before ----
   const hc = homeCountry();
+  // the feed plays by the SAME country the top page is tuned to — hand pick >
+  // profile country > GPS > edge geo — so chips and the country section agree
+  const myC = hc || myCountryName();
+  const myF = myC ? flagImg(myC) : '🌍';
   const regs = hc ? regionsOf(hc) : [];
   const isCities = hc && !REGIONS[hc] && regs.length > 0; // city fallback (no region table for this country)
   const locLine = hc
@@ -70,8 +72,8 @@ async function viewHome() {
       ${locLine}
       <div class="hero-chips${regs.length > 16 ? ' scroll' : ''}">${chips}</div>
     </section>
-    <div class="sec" id="home-country"></div>
     <div class="sec" id="home-nearby"></div>
+    <div class="sec" id="home-country"></div>
     <div class="sec" id="home-boosted"></div>
     <div class="sec" id="home-newest"></div>
     <div class="sec">
@@ -104,15 +106,12 @@ async function viewHome() {
   const countryEl = v.querySelector('#home-country');
   const nearEl = v.querySelector('#home-nearby');
 
-  // ---- section 1: the renter's OWN country — the real "near you" feed ----
-  if (myC) {
-    countryEl.innerHTML = `<div class="sec-h"><h2>${myF} ${esc(t('near_in', { c: myC }))}</h2><a href="#/search">${esc(t('see_all'))} →</a></div>${skeletonGrid(4)}`;
+  // ---- section 1: NEAR YOU — the FIRST feed on the page (owner rule: houses
+  // near the renter come before everything). GPS radius when shared, otherwise
+  // the renter's town; when neither is known, invite them to share location ----
+  if (hasPos || myTown) {
+    nearEl.innerHTML = `<div class="sec-h"><h2>${ic('pin')} ${esc(t('near_you'))}</h2></div>${skeletonGrid(4)}`;
   } else {
-    countryEl.innerHTML = '';
-  }
-
-  // ---- section 2: GPS distance refinement (optional, only if permission given) ----
-  if (!hasPos && !myTown) {
     nearEl.innerHTML = `<div class="sec-block" style="text-align:center;padding:20px 16px">
       <h3 style="font-size:16px">${ic('pin')} ${esc(t('around_you_t'))}</h3>
       <p class="hint-t" style="margin:6px 0 12px">${esc(t('around_you_d'))}</p>
@@ -121,14 +120,26 @@ async function viewHome() {
     nearEl.querySelector('#nb-ask').onclick = () => askLocation(ok => { if (ok) viewHome(); });
   }
 
-  // boosted right now + newest (free launch boosts, visible worldwide)
-  const [mine, all] = await Promise.all([
+  // ---- section 2: the renter's OWN country — "on your country" comes second ----
+  if (myC) {
+    countryEl.innerHTML = `<div class="sec-h"><h2>${myF} ${esc(t('near_in', { c: myC }))}</h2><a href="#/search">${esc(t('see_all'))} →</a></div>${skeletonGrid(4)}`;
+  } else {
+    countryEl.innerHTML = '';
+  }
+
+  // boosted right now + newest (free launch boosts, visible worldwide) + a
+  // dedicated town feed for "near you" — the worldwide newest list is too small
+  // to trust for town matching, so the town section gets its own server query
+  // (region matches l.region OR l.town — a hand-typed place like Nanyuki works too)
+  const townParams = Object.assign({ region: myTown, bt: myC || '', limit: '12', sort: 'new' }, myC ? { country: myC } : {});
+  const [mine, all, nearTown] = await Promise.all([
     myC ? api('/listings?' + new URLSearchParams({ country: myC, bt: myC, limit: '8', sort: 'new' })) : Promise.resolve(null),
-    api('/listings?' + new URLSearchParams({ limit: '60', sort: 'new' })),
+    api('/listings?' + new URLSearchParams({ limit: '100', sort: 'new' })),
+    myTown ? api('/listings?' + new URLSearchParams(townParams)) : Promise.resolve(null),
   ]);
   if (stale(gen)) return;
   const items = (all.ok && all.items) || [];
-  const pos = getMyPos();
+  const pos = getMyPos(); // fresh — the renter may have just granted location
   const boostedItems = items.filter(l => l.boostedUntil && l.boostedUntil > Date.now());
 
   // paint the country section with real results
@@ -140,6 +151,15 @@ async function viewHome() {
         : `<div class="empty">${ic('pin')}<h3>${esc(t('empty_country_t', { c: myC }))}</h3><p>${esc(t('empty_country_d'))}</p></div>`);
   }
 
+  // the renter's-town feed — server query already matched region OR town, so a
+  // hand-typed place name ("Nanyuki") surfaces here just like a listed town
+  function paintTownFeed() {
+    const tItems = ((nearTown && nearTown.ok && nearTown.items) || []).slice(0, 8);
+    nearEl.innerHTML = `<div class="sec-h"><h2>${ic('pin')} ${esc(myTown)}</h2><a href="#/search">${esc(t('see_all'))} →</a></div>`
+      + (tItems.length ? `<div class="grid">${tItems.map(listingCard).join('')}</div>`
+        : `<div class="empty">${ic('pin')}<h3>${esc(t('empty_country_t', { c: myTown }))}</h3><p>${esc(t('empty_country_d'))}</p></div>`);
+  }
+
   const bEl = v.querySelector('#home-boosted');
   if (boostedItems.length) bEl.innerHTML = `<div class="sec-h"><h2>${ic('bolt')} ${esc(t('boosted_now'))}</h2></div>
     <div class="grid">${boostedItems.slice(0, 4).map(listingCard).join('')}</div>`;
@@ -149,21 +169,23 @@ async function viewHome() {
     // RADIUS rule (owner: "check person location and get houses within 7 km — if
     // not, nothing"): a Kenya renter must NEVER see an India home under "near you"
     // just because it is the only pin on the map. Only listings inside the radius
-    // show; when none are close enough the section says so instead of reaching
-    // across the planet. (GPS is the renter's own shared position — no permission,
-    // no section.)
+    // show; when none are close enough the section falls back to the renter's
+    // town feed (still local), and only says "nothing nearby" as a last resort.
     const R = 7; // km — owner's radius
     const withD = items.filter(l => l.lat != null && l.lng != null)
       .map(l => ({ l, d: distMeters(pos, l) })).filter(x => x.d <= R * 1000)
       .sort((a, b) => a.d - b.d).slice(0, 8);
-    nearEl.innerHTML = `<div class="sec-h"><h2>${ic('pin')} ${esc(t('near_km_t', { r: R }))}</h2></div>`
-      + (withD.length ? `<div class="grid">${withD.map(x => listingCard(x.l)).join('')}</div>`
-        : `<div class="empty">${ic('pin')}<h3>${esc(t('near_km_empty', { r: R }))}</h3><p>${esc(t('near_km_d'))}</p></div>`);
+    if (withD.length) {
+      nearEl.innerHTML = `<div class="sec-h"><h2>${ic('pin')} ${esc(t('near_km_t', { r: R }))}</h2></div>`
+        + `<div class="grid">${withD.map(x => listingCard(x.l)).join('')}</div>`;
+    } else if (myTown) {
+      paintTownFeed();
+    } else {
+      nearEl.innerHTML = `<div class="sec-h"><h2>${ic('pin')} ${esc(t('near_km_t', { r: R }))}</h2></div>`
+        + `<div class="empty">${ic('pin')}<h3>${esc(t('near_km_empty', { r: R }))}</h3><p>${esc(t('near_km_d'))}</p></div>`;
+    }
   } else if (myTown) {
-    const inTown = items.filter(l => l.town === myTown && (!myC || l.country === myC)).slice(0, 8);
-    nearEl.innerHTML = `<div class="sec-h"><h2>${esc(myTown)}</h2><a href="#/search">${esc(t('see_all'))} →</a></div>`
-      + (inTown.length ? `<div class="grid">${inTown.map(listingCard).join('')}</div>`
-        : `<div class="empty">${ic('pin')}<h3>${esc(t('empty_country_t', { c: myTown }))}</h3><p>${esc(t('empty_country_d'))}</p></div>`);
+    paintTownFeed();
   }
 
   v.querySelector('#home-newest').innerHTML = items.length

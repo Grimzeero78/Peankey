@@ -14,7 +14,7 @@
       or half-downloaded file can never be pinned in a cache and replayed.
    3. Bumping CACHE wipes every older cache on activate, so existing visitors
       self-heal on their next visit. */
-const CACHE = 'peankey-v7';
+const CACHE = 'peankey-v8';
 const SHELL = [
   '/',
   '/styles.css',

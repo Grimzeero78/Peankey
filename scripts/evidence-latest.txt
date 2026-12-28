@@ -38,6 +38,15 @@
   PASS land detail carries kind/landSize/landDocs
   PASS land period forced to One-off (sale)
   PASS land units forced to 1
+
+== 4b. PRICE COMMAS / CAPS + TYPED REGION ("Other — type it") ==
+  PASS land with 25,000,000 asking price accepted
+  PASS 25M land price stored verbatim (old 10M clamp would have repriced it)
+  PASS hand-typed region "Nanyuki" stored verbatim (Other — type it)
+  PASS region=Nanyuki search finds the typed-region plot (region OR town match)
+  PASS q=Nanyuki finds it too (buyers typing the town name)
+  PASS house rent still capped at 10,000,000 (cap split works)
+  PASS empty town rejected with new wording
   PASS land without size rejected
   PASS oversized landSize accepted but capped at 40
   PASS stored landSize is ≤ 40 chars
@@ -46,10 +55,11 @@
   PASS title stored verbatim but served as JSON (API never executes)
 
 == 5. UPLOAD VALIDATION (strict image MIME) ==
-  PASS text/html data URL rejected (min-3 guard after filtering)
-  PASS raw SVG markup rejected
-  PASS javascript: URL rejected
+  PASS evil + clean photos accepted (evil silently dropped)
   PASS evil entry never stored — all stored photos are image data URLs
+  PASS text/html data URL alone rejected (0 photos left after filter)
+  PASS raw SVG markup alone rejected
+  PASS javascript: URL alone rejected
 
 == 6. XSS PAYLOADS (stored, must arrive as data only) ==
   PASS land listing with XSS payload stored as data
@@ -65,7 +75,9 @@
 
 == 8. BOOST — COUNTRY TARGETING (free launch + Kenya M-Pesa) ==
   PASS UK boost is FREE + instant (no payment)
-  PASS Kenya land boost → pending admin confirm
+  PASS Kenya land boost uses the FREE allowance first — instant, no payment
+  PASS second Kenya boost also free (2 of 2 allowance)
+  PASS allowance burned → Kenya boost waits for admin confirm (pending)
   PASS Kenya browse returns boosted land on top
   PASS seeker cannot boost
   PASS admin boosting someone else’s listing blocked
@@ -127,5 +139,5 @@
   PASS deleted user cannot log in
 
 ========================
-  93 passed, 0 failed
+  103 passed, 0 failed
 ========================

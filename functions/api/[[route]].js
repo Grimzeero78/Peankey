@@ -365,7 +365,15 @@ function listingCols(b, base) {
   const out = {};
   for (const k of LSTR) if (b[k] !== undefined) out[k] = S(b[k]).slice(0, LCAPS[k] || 60);
   for (const k of LYNN) if (b[k] !== undefined) out[k] = S(b[k]).slice(0, 12); // Yes/No-style fields
-  for (const k of LNUM) if (b[k] !== undefined) out[k] = Math.min(k === 'rent' || k === 'deposit' ? 10000000 : 1000, Math.max(0, N(b[k])));
+  for (const k of LNUM) if (b[k] !== undefined) {
+    // rent/deposit clamp at 10M — but a LAND asking price can be way above that
+    // (a 0.5 acre plot in Karen is KES 50M+), so land rents up to 2B. Without
+    // this the clamp silently repriced an expensive plot to exactly 10,000,000.
+    const kindHere = b.kind !== undefined ? b.kind : (base && base.kind);
+    const cap = k === 'rent' ? (S(kindHere) === 'land' ? 2000000000 : 10000000)
+      : k === 'deposit' ? 10000000 : 1000;
+    out[k] = Math.min(cap, Math.max(0, N(b[k])));
+  }
   if (b.wifi !== undefined) out.wifi = S(b.wifi);
   if (b.lat !== undefined) out.lat = b.lat === '' || b.lat === null ? null : N(b.lat);
   if (b.lng !== undefined) out.lng = b.lng === '' || b.lng === null ? null : N(b.lng);
@@ -382,7 +390,7 @@ function listingCols(b, base) {
   if (out.title !== undefined && out.title.length < 4) return { error: 'Title must be at least 4 characters' };
   if (out.rent !== undefined && out.rent < 1) return { error: out.kind === 'land' ? 'Enter the asking price' : 'Rent is required' };
   if (out.country !== undefined && !out.country) return { error: 'Choose the country' };
-  if (out.town !== undefined && !out.town) return { error: 'Enter the city' };
+  if (out.town !== undefined && !out.town) return { error: 'Enter the town / location' };
   if (out.kind === 'land' && b.landSize !== undefined && !out.landSize) return { error: 'Enter the size of the land (e.g. 0.5 acres)' };
   void base;
   return { v: out };
@@ -733,7 +741,7 @@ export async function onRequest(context) {
         if (!v.rent || v.rent < 1) return bad(v.kind === 'land' ? 'Enter the asking price' : 'Rent is required');
         if (!v.title || v.title.length < 4) return bad('Title must be at least 4 characters');
         if (!v.country) return bad('Choose the country');
-        if (!v.town) return bad('Enter the city');
+        if (!v.town) return bad('Enter the town / location');
         if (v.kind === 'land' && !v.landSize) return bad('Enter the size of the land (e.g. 0.5 acres)');
         const photos = Array.isArray(b.photos) ? b.photos.filter(x => isImg(x)) : [];
         if (photos.length < 1) return bad('Add at least 1 photo');

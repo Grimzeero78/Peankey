@@ -112,6 +112,24 @@ const landBody = over => ({ kind: 'land', title: 'Test Plot 01 Half Acre', ptype
   ok('land detail carries kind/landSize/landDocs', r.data.ok && r.data.listing.kind === 'land' && r.data.listing.landSize === '0.5 acres' && r.data.listing.landDocs === 'Title deed', JSON.stringify(r.data.listing || {}).slice(0, 200));
   ok('land period forced to One-off (sale)', r.data.ok && r.data.listing.period === 'One-off (sale)');
   ok('land units forced to 1', r.data.ok && r.data.listing.units === 1);
+
+  console.log('\n== 4b. PRICE COMMAS / CAPS + TYPED REGION ("Other — type it") ==');
+  r = await req('/listings', { body: landBody({ title: 'Karen Mega Plot Type Own', region: 'Nanyuki', rent: 25000000 }), token: SL });
+  ok('land with 25,000,000 asking price accepted', r.data.ok && r.data.id, JSON.stringify(r.data).slice(0, 150));
+  const megaId = r.data.id;
+  r = await req('/listings/' + megaId, {});
+  ok('25M land price stored verbatim (old 10M clamp would have repriced it)', r.data.ok && r.data.listing.rent === 25000000, 'got ' + (r.data.listing || {}).rent);
+  ok('hand-typed region "Nanyuki" stored verbatim (Other — type it)', r.data.ok && r.data.listing.region === 'Nanyuki', 'got ' + JSON.stringify((r.data.listing || {}).region));
+  r = await req('/listings?region=Nanyuki&country=Kenya');
+  ok('region=Nanyuki search finds the typed-region plot (region OR town match)', r.data.ok && (r.data.items || []).some(i => i.id === megaId), JSON.stringify((r.data.items || []).map(i => i.id)).slice(0, 160));
+  r = await req('/listings?q=Nanyuki');
+  ok('q=Nanyuki finds it too (buyers typing the town name)', r.data.ok && (r.data.items || []).some(i => i.id === megaId));
+  r = await req('/listings', { body: houseBody({ title: 'House Rent Cap Check', rent: 99999999, town: 'Nakuru' }), token: LL });
+  const capId = r.data.id;
+  r = await req('/listings/' + capId, {});
+  ok('house rent still capped at 10,000,000 (cap split works)', r.data.ok && r.data.listing.rent === 10000000, 'got ' + (r.data.listing || {}).rent);
+  r = await req('/listings', { body: houseBody({ town: '' }), token: LL });
+  ok('empty town rejected with new wording', !r.data.ok && r.data.error === 'Enter the town / location', JSON.stringify(r.data));
   r = await req('/listings', { body: landBody({ landSize: '' }), token: SL });
   ok('land without size rejected', !r.data.ok);
   r = await req('/listings', { body: landBody({ landSize: 'A'.repeat(500) }), token: SL });
@@ -130,18 +148,20 @@ const landBody = over => ({ kind: 'land', title: 'Test Plot 01 Half Acre', ptype
   ok('title stored verbatim but served as JSON (API never executes)', r.data.ok && r.data.listing.title.includes('<img'));
 
   console.log('\n== 5. UPLOAD VALIDATION (strict image MIME) ==');
+  // min-1 photo policy: a lone evil entry is REJECTED (nothing left after the
+  // image filter), while evil + valid photos is ACCEPTED with the evil dropped
   r = await req('/listings', { body: houseBody({ photos: ['data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==', PHOTOS[0], PHOTOS[1]] }), token: LL });
-  ok('text/html data URL rejected (min-3 guard after filtering)', !r.data.ok);
-  r = await req('/listings', { body: houseBody({ photos: ['<svg onload=alert(1)>', PHOTOS[0], PHOTOS[1]] }), token: LL });
-  ok('raw SVG markup rejected', !r.data.ok);
-  r = await req('/listings', { body: houseBody({ photos: ['javascript:alert(1)', PHOTOS[0], PHOTOS[1]] }), token: LL });
-  ok('javascript: URL rejected', !r.data.ok);
-  // 4 entries with 1 evil: the evil one is silently DROPPED, only clean images stored
-  r = await req('/listings', { body: houseBody({ photos: ['data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==', ...PHOTOS] }), token: LL });
+  ok('evil + clean photos accepted (evil silently dropped)', r.data.ok, JSON.stringify(r.data).slice(0, 120));
   if (r.data.ok) {
     const got = await req('/listings/' + r.data.id, {});
     ok('evil entry never stored — all stored photos are image data URLs', (got.data.photos || []).every(x => /^data:image\/(png|jpe?g|webp|gif);base64,/.test(x.url)));
   }
+  r = await req('/listings', { body: houseBody({ photos: ['data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg=='] }), token: LL });
+  ok('text/html data URL alone rejected (0 photos left after filter)', !r.data.ok);
+  r = await req('/listings', { body: houseBody({ photos: ['<svg onload=alert(1)>'] }), token: LL });
+  ok('raw SVG markup alone rejected', !r.data.ok);
+  r = await req('/listings', { body: houseBody({ photos: ['javascript:alert(1)'] }), token: LL });
+  ok('javascript: URL alone rejected', !r.data.ok);
 
   console.log('\n== 6. XSS PAYLOADS (stored, must arrive as data only) ==');
   r = await req('/listings', { body: landBody({ title: 'Plot <script>alert(1)</script>', landmark: '<b>bold</b><script>x</script>' }), token: SL });
@@ -172,9 +192,14 @@ const landBody = over => ({ kind: 'land', title: 'Test Plot 01 Half Acre', ptype
   const ukId = r.data.id;
   r = await req('/listings/' + ukId + '/boost', { body: {}, token: LL });
   ok('UK boost is FREE + instant (no payment)', r.data.ok && !r.data.pending, JSON.stringify(r.data));
-  // land listing boost
-  r = await req('/listings/' + LAND1 + '/boost', { body: { mpesaCode: 'QGHTEST01', senderName: 'Seli' }, token: SL });
-  ok('Kenya land boost → pending admin confirm', r.data.ok && r.data.pending, JSON.stringify(r.data));
+  // land listing boost — FREE allowance (2 per user) burns FIRST, then Kenya
+  // goes to the KES 200 M-Pesa pending flow the admin confirms
+  r = await req('/listings/' + LAND1 + '/boost', { body: {}, token: SL });
+  ok('Kenya land boost uses the FREE allowance first — instant, no payment', r.data.ok && !r.data.pending && r.data.freeUsed === 1, JSON.stringify(r.data));
+  r = await req('/listings/' + megaId + '/boost', { body: {}, token: SL });
+  ok('second Kenya boost also free (2 of 2 allowance)', r.data.ok && !r.data.pending && r.data.freeUsed === 2, JSON.stringify(r.data));
+  r = await req('/listings/' + landXss + '/boost', { body: { mpesaCode: 'QGHTEST01', senderName: 'Seli' }, token: SL });
+  ok('allowance burned → Kenya boost waits for admin confirm (pending)', r.data.ok && r.data.pending, JSON.stringify(r.data));
   r = await req('/listings?country=Kenya&bt=Kenya');
   ok('Kenya browse returns boosted land on top', r.data.ok && (r.data.items || []).length > 0);
   r = await req('/listings/' + LAND1 + '/boost', { body: {}, token: SK });
