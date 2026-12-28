@@ -223,3 +223,22 @@ Context: the previous session was cut off after the round-4 commit; the owner as
 - **Browser smoke on production**: Kenya home = 48 county chips instant (no spinner), nearby→country→boosted→newest sections, real listing detail renders with chat/call CTAs, **0 console errors**, 0 page errors.
 - **Known limitation (not a bug)**: the live suite leaves its throwaway accounts behind (no self-delete endpoint exists; deletion is admin-only). They own no listings and are invisible to visitors; purging them needs one pass of the owner admin's Users tab.
 - Note for future runs: run the three local suites against SEPARATE fresh dev servers (one suite exhausts the register rate limit for the next on the same instance).
+
+## 12 — UX round 5 (2026-12-28): the county is never asked (byd.com-style auto-location)
+
+### 12.1 User ask
+byd.com redirects you to /ke — "it knows directly your location". Same idea for the listing form: BOTH wizards must stop asking for the county entirely (leave Town/location, the thing the user actually sees next to the map pin). The app should derive the county itself from the town name or the pinned coordinates — "if user puts location as Nanyuki or the coordinates in Nanyuki the app should know Nanyuki is in Laikipia county, so if user clicks Laikipia it should get them the listings".
+
+### 12.2 What shipped (commit 31b4cb6, sw v11)
+- **Both wizards (house + land)**: the county/region select + "Other — type it" box REMOVED. Step 1 is now Country → Town/location (+ optional map pin). Nothing else moved.
+- **Live county hint** under the Town field (EN+SW): typing "Nanyuki" paints "Nanyuki is in Laikipia county — buyers tapping Laikipia will see it"; a map pin paints "This pin is in {c} county…"; an unrecognized town paints "Buyers will find this by searching \"{t}\"". Updates as you type and when a pin/link lands.
+- **world.js**: `KE_TOWN_COUNTY` — ~95 Kenyan towns → counties (spellings match REGIONS['Kenya'] character-for-character so chip queries hit); `regionForTown()` (exact normalized match, else the town may BE the county name); `regionForPoint()` (nearest gazetteer town of the SAME country within 50 km → its county); +45 county-seat entries added to CITIES so pins anywhere in Kenya resolve (Nyahururu lng corrected).
+- **publish()**: region = pin inference first, else town inference, else whatever the listing already carried (edit flow).
+- **Server (functions/api/[[route]].js)**: `KE_TOWN_REGION` mirror map + inference inside `listingCols()` so the guarantee holds for ANY client: POST with no/empty region + Kenyan town → county derived; PUT without a region key re-infers only when the town itself changed; an EXPLICIT region from the client always wins (mobile app / older builds unaffected). No schema change (region column already exists, SCHEMA_VER stays 11).
+- **Detail page**: county line ("Laikipia county") above the map card when a region exists.
+
+### 12.3 Verification
+- White-hat suite on fresh local D1: **108/108** (4b rewritten to the new truth: Nanyuki-without-region → Laikipia stored; region=Laikipia chip query finds it; Naivasha → Nakuru; explicit region stored verbatim (app back-compat); unknown town → '' but still findable by town search; house Nakuru → Nakuru auto too). Txn 33/33. mapUrl probe 14/14.
+- Browser e2e (local, 390px): land wizard shows NO county select, hint correct for Nanyuki and Naivasha, price commas still live (2,500,000), publish → API row carries region=Laikipia + water/elec/road/fenced/gated; **home chip Laikipia → #/search → the Nanyuki plot found**; detail shows "Laikipia county"; 0 console errors.
+- Live production: **69/69** (listing creation with the inference live; suite self-cleaned its 5 rows — no QA clutter). Prod smoke: 48 Kenya county chips instant, Laikipia chip present and opens the region-filtered search, sw v11, Search Console meta tag intact, 0 console errors.
+- Note: the three suites now run against SEPARATE fresh dev servers (a suite's register flood trips the next suite's rate limit on a shared instance).

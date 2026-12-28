@@ -155,3 +155,16 @@
   PASS prod smoke: 48 Kenya chips instant (no spinner), sections ordered, listing 66 detail fine
   PASS prod: meta verification tag in served HTML, sw v10, mapUrl JS live
   PASS prod: 0 console errors, 0 page errors
+
+== UX ROUND 5 (2026-12-28, build 31b4cb6): COUNTY NEVER ASKED ==
+  PASS whitehat fresh local D1: 108/108 (4b rewritten: auto-county inference, back-compat, unknown town)
+  PASS txn chain fresh local D1: 33/33
+  PASS mapUrl probe fresh local D1: 14/14
+  PASS live regression on production: 69/69 (self-cleaned 5 rows; owner rows untouched)
+  PASS e2e land wizard: NO county select; town Nanyuki -> hint "Nanyuki is in Laikipia county"; publish -> region=Laikipia stored
+  PASS e2e house wizard: NO county select; Naivasha -> "Naivasha is in Nakuru county"
+  PASS e2e price commas still live: 2500000 -> 2,500,000
+  PASS e2e buyer flow: home chip Laikipia -> #/search -> the Nanyuki plot found
+  PASS e2e detail page: "Laikipia county" line above the map card
+  PASS prod smoke: 48 Kenya chips instant, Laikipia chip present, meta tag, sw v11, 0 console errors
+  PASS prod: Laikipia chip -> search with region filter (0 rows yet — correct, no Laikipia listings live)
