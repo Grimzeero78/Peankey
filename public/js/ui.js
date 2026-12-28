@@ -550,8 +550,9 @@ function wireEye(input) {
 }
 
 function applyCC() {
-  const cc = state.cc || '';
-  document.querySelectorAll('[data-cc]').forEach(el => { el.textContent = cc; });
+  // the old "PEANKEY<CC>" wordmark suffix is GONE — glued to the logo it read as
+  // one weird word (PEANKEYHK / PEANKEYKE). The hero names the country with a
+  // flag; state.cc stays only for near-you/home tuning and language suggestion.
   const title = (typeof t === 'function' ? t('hero_title') : '') || 'Houses, Apartments & Rentals worldwide';
-  document.title = cc ? 'Peankey ' + cc + ' — ' + title : 'Peankey — ' + title;
+  document.title = 'Peankey — ' + title;
 }

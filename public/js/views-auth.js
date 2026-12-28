@@ -19,7 +19,7 @@ function viewAuth(tab) {
   v.innerHTML = `<div class="auth-wrap"><div class="auth-card">
     <div class="auth-brand">
       <img class="auth-logo" src="/icons/icon-192.png" alt="Peankey logo" width="60" height="60">
-      <div class="auth-name">Pean<b>key</b><span class="cc" data-cc></span></div>
+      <div class="auth-name">Pean<b>key</b></div>
       <p class="auth-tag">${isReg
         ? esc(t('auth_reg_tag'))
         : esc(t('auth_login_tag'))}</p>
@@ -164,7 +164,7 @@ async function viewSetup() {
   v.innerHTML = `<div class="auth-wrap"><div class="auth-card">
     <div class="auth-brand">
       <img class="auth-logo" src="/icons/icon-192.png" alt="Peankey logo" width="60" height="60">
-      <div class="auth-name">Pean<b>key</b><span class="cc" data-cc></span></div>
+      <div class="auth-name">Pean<b>key</b></div>
       <p class="auth-tag">${esc(t('setup_tag'))}</p>
     </div>
     <span class="pill pill-o" style="margin-bottom:10px">${ic('shield')} ${esc(t('setup_pill'))}</span>
