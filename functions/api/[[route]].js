@@ -360,6 +360,41 @@ async function ensureSchema(env) {
 }
 
 // ---------- listing field mapping (camelCase = D1 columns) ----------
+// Kenya town → county — the listing form never asks for the county; the typed
+// town (or the pin, resolved client-side and sent as region) decides it. Keys
+// are normalized (lowercase, punctuation stripped); values MUST match the
+// REGIONS['Kenya'] spellings in public/js/world.js character-for-character
+// (the county chips query compares these strings directly).
+const KE_TOWN_REGION = {
+  'nairobi': 'Nairobi',
+  'kiambu': 'Kiambu', 'thika': 'Kiambu', 'ruiru': 'Kiambu', 'kikuyu': 'Kiambu', 'limuru': 'Kiambu', 'juja': 'Kiambu',
+  'nanyuki': 'Laikipia', 'nyahururu': 'Laikipia', 'rumuruti': 'Laikipia',
+  'nakuru': 'Nakuru', 'naivasha': 'Nakuru', 'gilgil': 'Nakuru', 'molo': 'Nakuru', 'njoro': 'Nakuru', 'elburgon': 'Nakuru',
+  'nyeri': 'Nyeri', 'karatina': 'Nyeri', 'naro moru': 'Nyeri', 'othaya': 'Nyeri', 'mukurweini': 'Nyeri',
+  'meru': 'Meru', 'maua': 'Meru', 'nkubu': 'Meru', 'timau': 'Meru',
+  'embu': 'Embu', 'runyenjes': 'Embu', 'chuka': 'Tharaka-Nithi', 'chogoria': 'Tharaka-Nithi',
+  'kerugoya': 'Kirinyaga', 'sagana': 'Kirinyaga', 'muranga': 'Murang\'a', 'kenol': 'Murang\'a', 'maragua': 'Murang\'a',
+  'ol kalou': 'Nyandarua', 'ndaragwa': 'Nyandarua',
+  'eldoret': 'Uasin Gishu', 'turbo': 'Uasin Gishu', 'iten': 'Elgeyo-Marakwet', 'kapsowar': 'Elgeyo-Marakwet',
+  'kapsabet': 'Nandi', 'kitale': 'Trans Nzoia', 'kapenguria': 'West Pokot', 'chepareria': 'West Pokot',
+  'kabarnet': 'Baringo', 'marigat': 'Baringo', 'eldama ravine': 'Baringo',
+  'kajiado': 'Kajiado', 'kitengela': 'Kajiado', 'ngong': 'Kajiado', 'ongata rongai': 'Kajiado', 'namanga': 'Kajiado', 'loitokitok': 'Kajiado',
+  'narok': 'Narok', 'kilgoris': 'Narok', 'kericho': 'Kericho', 'litein': 'Kericho', 'bomet': 'Bomet', 'sotik': 'Bomet',
+  'kisumu': 'Kisumu', 'ahero': 'Kisumu', 'maseno': 'Kisumu', 'kisii': 'Kisii', 'nyamira': 'Nyamira', 'keroka': 'Nyamira',
+  'homa bay': 'Homa Bay', 'kendu bay': 'Homa Bay', 'mbita': 'Homa Bay', 'migori': 'Migori', 'kehancha': 'Migori',
+  'siaya': 'Siaya', 'yala': 'Siaya', 'ugunja': 'Siaya', 'kakamega': 'Kakamega', 'mumias': 'Kakamega', 'malava': 'Kakamega',
+  'bungoma': 'Bungoma', 'webuye': 'Bungoma', 'busia': 'Busia', 'malaba': 'Busia',
+  'mombasa': 'Mombasa', 'kilifi': 'Kilifi', 'malindi': 'Kilifi', 'watamu': 'Kilifi', 'mariakani': 'Kilifi',
+  'kwale': 'Kwale', 'diani': 'Kwale', 'ukunda': 'Kwale', 'msambweni': 'Kwale', 'lamu': 'Lamu', 'mpeketoni': 'Lamu',
+  'voi': 'Taita Taveta', 'wundanyi': 'Taita Taveta', 'taveta': 'Taita Taveta',
+  'machakos': 'Machakos', 'athi river': 'Machakos', 'mlolongo': 'Machakos', 'kangundo': 'Machakos', 'tala': 'Machakos', 'matuu': 'Machakos',
+  'wote': 'Makueni', 'sultan hamud': 'Makueni', 'mtito andei': 'Makueni', 'kitui': 'Kitui', 'mwingi': 'Kitui',
+  'garissa': 'Garissa', 'dadaab': 'Garissa', 'isiolo': 'Isiolo', 'merti': 'Isiolo',
+  'marsabit': 'Marsabit', 'moyale': 'Marsabit', 'laisamis': 'Marsabit', 'maralal': 'Samburu', 'wamba': 'Samburu',
+  'lodwar': 'Turkana', 'kakuma': 'Turkana', 'wajir': 'Wajir', 'habaswein': 'Wajir', 'mandera': 'Mandera',
+  'hola': 'Tana River', 'garsen': 'Tana River',
+};
+
 const LSTR = ['title', 'kind', 'ptype', 'landSize', 'landDocs', 'furnishing', 'floor', 'town', 'country', 'region', 'area', 'landmark', 'road', 'period', 'terms',
   'water', 'waterCost', 'waterSched', 'elec', 'elecCost', 'wifiCost', 'wifiProvider', 'garbage', 'backup',
   'bath', 'tenantPref', 'availableFrom', 'contactPhone'];
@@ -400,6 +435,29 @@ function listingCols(b, base) {
   }
   // kind: only two values ever enter the DB — anything else is a house
   if (out.kind !== undefined) out.kind = out.kind === 'land' ? 'land' : 'house';
+  // ---- county inference: the form never asks for the county ----
+  // The lister types the town (or pins the map on the client, which sends the
+  // computed county). When a request leaves the county UNKNOWN — no region key
+  // at all (mobile app / direct API) or an empty one — the county is derived
+  // from the town so the home-page county chips (Laikipia, Nakuru, …) always
+  // find the listing. An explicit region from the client always wins.
+  const inferRegion = town => {
+    const effCountry = out.country !== undefined ? out.country : (base && base.country);
+    if (S(effCountry) !== 'Kenya' || !town) return;
+    const nt = S(town).toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
+    const reg = KE_TOWN_REGION[nt] || '';
+    if (reg) out.region = reg;
+  };
+  const townChanged = out.town !== undefined && (!base || base.town !== out.town);
+  if (out.region !== undefined) {
+    if (!out.region) inferRegion(out.town !== undefined ? out.town : (base && base.town));
+  } else if (base) {
+    // partial update without a region key: re-infer only when the town itself is
+    // being changed (otherwise keep the stored county exactly as it is)
+    if (townChanged) inferRegion(out.town);
+  } else {
+    inferRegion(out.town); // fresh post with no region key
+  }
   // a land listing can never carry a house type (the wizard resets it, but an API
   // client or a half-filled form must not store 'Studio' on a plot either)
   const HOUSE_ONLY_TYPES = ['Single Room', 'Bedsitter', 'Studio', '1 Bedroom', '2 Bedroom', '3 Bedroom', '4+ Bedroom', 'Apartment', 'House', 'Villa'];

@@ -8,7 +8,7 @@ const grpMoney = d => { const s = String(d == null ? '' : d).replace(/[^\d]/g, '
 const LBLANK = () => ({
   kind: 'house', title: '', ptype: 'Studio', landSize: '', landDocs: 'Title deed', fenced: 'No', gated: 'No',
   units: 1, furnishing: 'Unfurnished', floor: 'Ground',
-  country: '', region: '', regionOther: '', town: '', area: '', landmark: '', lat: null, lng: null, mapUrl: '', road: 'Paved / tarmac',
+  country: '', region: '', town: '', area: '', landmark: '', lat: null, lng: null, mapUrl: '', road: 'Paved / tarmac',
   rent: '', period: 'Per Month', deposit: '', fees: 'None', negotiable: false, terms: '',
   water: 'Included in rent', waterCost: '', waterSched: '', waterTank: 'No',
   elec: 'Own meter', elecCost: '', wifi: 'Not available', wifiCost: '', wifiProvider: '',
@@ -45,10 +45,6 @@ async function viewCreate(id) {
     if (L.kitchen === 'Own') L.kitchen = 'Yes';
     if (L.bath === 'Ensuite (own)') { L.ensuite = 'Yes'; L.bath = '1'; }
     if (L.bed === 'Yes' && L.furnishing === 'Unfurnished') L.furnishing = 'Semi-furnished';
-    // a region typed by hand ("Nanyuki", "Kitengela"…) is not in the county list —
-    // put the edit form back on the "Other — type it" option with the name filled in
-    const rgs = regionsOf(L.country);
-    if (L.region && rgs.length && !rgs.includes(L.region)) { L.regionOther = L.region; L.region = '__o'; }
     editingId = id;
   }
   let step = 0;
@@ -131,19 +127,10 @@ async function viewCreate(id) {
       <button type="button" class="inp country-pick" id="cp-btn" style="display:flex;align-items:center;gap:10px;text-align:left">
         ${L.country ? flagImg(L.country) + '<b style="flex:1">' + esc(L.country) + '</b><span style="display:inline-flex;transform:rotate(90deg);color:var(--ink3)">' + ic('chev') + '</span>' : '<span style="flex:1;color:var(--ink3)">' + esc(t('choose_country_ph')) + '</span><span style="display:inline-flex;transform:rotate(90deg);color:var(--ink3)">' + ic('chev') + '</span>'}
       </button>
-      ${regionsOf(L.country).length ? `<label class="lbl">${esc(t('region_l'))} <span style="font-weight:500">${esc(t('region_note'))} — ${esc(t('optional_w'))}</span></label>
-      <select class="inp" data-k="region">
-        <option value="" ${!L.region ? 'selected' : ''}>${esc(t('region_ph'))}</option>
-        ${regionsOf(L.country).map(r => `<option value="${esc(r)}" ${L.region === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}
-        <option value="__o" ${L.region === '__o' ? 'selected' : ''}>${esc(t('region_other'))}</option>
-      </select>
-      <div id="region-other-box" style="display:${L.region === '__o' ? '' : 'none'};margin-top:8px">
-        <input class="inp" data-k="regionOther" maxlength="60" placeholder="${esc(t('region_other_ph'))}" value="${esc(L.regionOther || '')}">
-        <p class="hint-t">${esc(t('region_other_hint'))}</p>
-      </div>` : ''}
       <label class="lbl">${esc(t('city_l'))}</label>
       <input class="inp" data-k="town" list="city-list" placeholder="${esc(t('city_ph'))}" value="${esc(L.town == null ? '' : L.town)}">
       <datalist id="city-list">${CITIES.map(c => `<option value="${esc(c.n)}">${esc(c.c)}</option>`).join('')}</datalist>
+      <p class="hint-t" id="region-hint" style="color:var(--ink3)"></p>
       <p class="hint-t">${esc(t('boost_target_hint').replace('{c}', L.country || t('your_country')))}</p>`;
 
   // ================= HOUSE steps (the classic 8) =================
@@ -263,6 +250,27 @@ async function viewCreate(id) {
     ? ['w_land_basics', 'w_land_plot', 'w_land_price', 'w_photos_pub']
     : ['w_basics', 'w_location', 'w_pricing', 'w_utilities', 'w_inside', 'sec_t', 'w_avail_contact', 'w_photos_pub'];
 
+  // ---- the county is never asked — the town/pin decides it ----
+  // pin first (most precise), then the typed town, then whatever the listing
+  // already had (edit flow). The same helper fills the review row, the live
+  // hint under the town field, and the saved region at publish time.
+  const regionNow = () =>
+    ((L.lat != null && L.lng != null) ? regionForPoint(L.lat, L.lng, L.country) : '')
+    || regionForTown(L.town, L.country)
+    || (L.region === '__o' ? '' : L.region || '');
+  function updateRegionHint() {
+    const el = v.querySelector('#region-hint'); if (!el) return;
+    const town = (L.town || '').trim();
+    const c = regionNow();
+    if (c) {
+      const pinned = L.lat != null && L.lng != null;
+      el.innerHTML = `${ic('pin')} ${esc(pinned ? t('region_auto_pin').replace(/\{c\}/g, c)
+        : t('region_auto_town').replace(/\{t\}/g, town).replace(/\{c\}/g, c))}`;
+    } else if (town) {
+      el.innerHTML = `${ic('pin')} ${esc(t('region_auto_none').replace('{t}', town))}`;
+    } else el.textContent = '';
+  }
+
   function render() {
     const STEPS = steps();
     const st = STEPS[step];
@@ -341,14 +349,11 @@ async function viewCreate(id) {
       if (el.tagName === 'SELECT' && !L[k]) L[k] = el.value;
       el.addEventListener(ev, () => { L[k] = el.value; });
     });
-    // county list has no Nanyuki? "Other — type it" reveals a free-text box that
-    // becomes the listing's county/area so ANY place name can be used
-    const regSel = v.querySelector('[data-k="region"]');
-    const regBox = v.querySelector('#region-other-box');
-    if (regSel && regBox) regSel.addEventListener('change', () => {
-      regBox.style.display = regSel.value === '__o' ? '' : 'none';
-      if (regSel.value === '__o') { const i = regBox.querySelector('input'); if (i) setTimeout(() => i.focus(), 0); }
-    });
+    // county list has no Nanyuki? No problem — the county is never ASKED for.
+    // The town/pin decides it (see regionNow below) and the hint line proves it.
+    const townEl = v.querySelector('[data-k="town"]');
+    if (townEl) townEl.addEventListener('input', updateRegionHint);
+    updateRegionHint();
     v.querySelectorAll('.seg[data-k]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.onclick = () => {
       seg.querySelectorAll('button').forEach(x => x.classList.remove('on'));
       b.classList.add('on'); L[seg.dataset.k] = b.dataset.v;
@@ -408,9 +413,6 @@ async function viewCreate(id) {
     };
   }
 
-  // the region that gets SAVED — the picked county, or the name typed by hand
-  const regionVal = () => L.region === '__o' ? (L.regionOther || '').trim() : (L.region || '');
-
   function validate(s) {
     const STEPS = steps();
     if (!STEPS[s] || !STEPS[s].check) return null;
@@ -448,6 +450,7 @@ async function viewCreate(id) {
       L.mapUrl = ''; // a real pin beats a plain link — the deep link comes from the coords
       statusEl.innerHTML = `${ic('check')} ${esc(t('gm_pinned'))}`;
       paint();
+      updateRegionHint();
     };
     const useLink = async () => {
       const raw = (linkIn.value || '').trim();
@@ -469,6 +472,7 @@ async function viewCreate(id) {
         L.lat = null; L.lng = null; L.mapUrl = raw;
         statusEl.innerHTML = `${ic('check')} ${esc(t('gm_saved'))}`;
         paint();
+        updateRegionHint();
         return;
       }
       toast(t('gm_bad'), true);
@@ -526,7 +530,7 @@ async function viewCreate(id) {
       const rv = v.querySelector('#w-review'); if (!rv) return;
       const rows = L.kind === 'land' ? [
         [t('rev_title'), L.title], [t('land_type_l'), tv(L.ptype)], [t('land_size_l'), L.landSize],
-        [t('location_t'), [regionVal(), L.town, L.country].filter(Boolean).join(', ')],
+        [t('location_t'), [regionNow(), L.town, L.country].filter(Boolean).join(', ')],
         [t('area_s'), L.area || ''],
         [t('price_l'), L.rent ? cur(L.rent, L.country) : ''],
         [t('land_neg_check'), L.negotiable ? t('yes_b') : ''],
@@ -536,7 +540,7 @@ async function viewCreate(id) {
         [t('gated_q'), L.gated === 'Yes' ? t('yes_b') : ''],
         [t('w_photos'), t('n_added').replace('{n}', L.photos.length)],
       ] : [
-        [t('rev_title'), L.title], [t('type_l'), tv(L.ptype)], [t('location_t'), [regionVal(), L.town, L.country].filter(Boolean).join(', ')],
+        [t('rev_title'), L.title], [t('type_l'), tv(L.ptype)], [t('location_t'), [regionNow(), L.town, L.country].filter(Boolean).join(', ')],
         [t('area_s'), L.area ? L.area + (L.landmark ? ' — ' + L.landmark : '') : ''],
         [t('rent_l'), L.rent ? cur(L.rent, L.country) + ' / ' + perLong(L.period) : ''],
         [t('deposit_l'), L.deposit ? cur(L.deposit, L.country) : t('none_b')],
@@ -557,8 +561,8 @@ async function viewCreate(id) {
     const bHtml = b.innerHTML;
     b.disabled = true; b.textContent = editingId ? t('saving') : t('publishing');
     if (!L.contactPhone) L.contactPhone = state.user.phone || '';
-    // "Other — type it": the typed name IS the region (never store the __o marker)
-    L.region = regionVal();
+    // county is never asked: the pin decides, else the town name
+    L.region = regionNow();
     if (L.kind === 'land') {
       // land: price is the asking price, period is one-off, and the house-only
       // fields carry neutral defaults so nothing house-shaped ever renders

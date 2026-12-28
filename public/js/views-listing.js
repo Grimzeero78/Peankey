@@ -87,6 +87,7 @@ async function viewListing(id) {
       </div></div>
 
       <div class="sec-block"><h3>${esc(t('location_t'))}</h3>
+        ${l.region ? `<p class="hint-t" style="margin:0 0 8px;color:var(--ink2)">${ic('pin')} ${esc(l.region)}${l.country === 'Kenya' ? ' county' : ''}</p>` : ''}
         ${coords ? `
         <a class="gm-shot" target="_blank" rel="noopener" href="${gmapsLink}" style="display:block;position:relative;overflow:hidden;border-radius:14px;height:230px;border:1px solid var(--line);background:var(--panel)">
           ${staticMapHTML(l.lat, l.lng, { zoom: land ? 16 : 17 })}

@@ -190,9 +190,59 @@ const CITIES = [
   { n: 'Kericho', c: 'Kenya', lat: -0.3667, lng: 35.2833 },
   { n: 'Isiolo', c: 'Kenya', lat: 0.3522, lng: 37.5836 },
   { n: 'Voi', c: 'Kenya', lat: -3.3959, lng: 38.5599 },
-  { n: 'Nyahururu', c: 'Kenya', lat: 0.0333, lng: 36.35 },
+  { n: 'Nyahururu', c: 'Kenya', lat: 0.0333, lng: 36.7167 },
   { n: 'Bungoma', c: 'Kenya', lat: 0.5695, lng: 34.5584 },
   { n: 'Garissa', c: 'Kenya', lat: -0.4528, lng: 39.6389 },
+  // more county seats — these make the pin → county inference work anywhere in
+  // Kenya (a pin 40 km out of town still lands in the right county)
+  { n: 'Ruiru', c: 'Kenya', lat: -1.15, lng: 36.9667 },
+  { n: 'Kikuyu', c: 'Kenya', lat: -1.25, lng: 36.6667 },
+  { n: 'Limuru', c: 'Kenya', lat: -1.1167, lng: 36.6333 },
+  { n: 'Juja', c: 'Kenya', lat: -1.1, lng: 37.1 },
+  { n: 'Kiambu', c: 'Kenya', lat: -1.1667, lng: 36.8333 },
+  { n: 'Karatina', c: 'Kenya', lat: -0.4833, lng: 37.0333 },
+  { n: 'Naro Moru', c: 'Kenya', lat: -0.1667, lng: 37.0167 },
+  { n: 'Rumuruti', c: 'Kenya', lat: 0.1556, lng: 36.5364 },
+  { n: 'Maua', c: 'Kenya', lat: 0.2333, lng: 37.9167 },
+  { n: 'Gilgil', c: 'Kenya', lat: -0.5167, lng: 36.3333 },
+  { n: 'Molo', c: 'Kenya', lat: -0.25, lng: 35.7333 },
+  { n: 'Narok', c: 'Kenya', lat: -1.0833, lng: 35.8667 },
+  { n: 'Bomet', c: 'Kenya', lat: -0.78, lng: 35.35 },
+  { n: 'Kisii', c: 'Kenya', lat: -0.6833, lng: 34.7667 },
+  { n: 'Nyamira', c: 'Kenya', lat: -0.5667, lng: 34.9333 },
+  { n: 'Homa Bay', c: 'Kenya', lat: -0.5272, lng: 34.4572 },
+  { n: 'Migori', c: 'Kenya', lat: -1.0639, lng: 34.47 },
+  { n: 'Siaya', c: 'Kenya', lat: 0.06, lng: 34.2881 },
+  { n: 'Kakamega', c: 'Kenya', lat: 0.2827, lng: 34.7519 },
+  { n: 'Busia', c: 'Kenya', lat: 0.4667, lng: 34.1111 },
+  { n: 'Webuye', c: 'Kenya', lat: 0.7333, lng: 34.7667 },
+  { n: 'Kapsabet', c: 'Kenya', lat: 0.2, lng: 35.1 },
+  { n: 'Iten', c: 'Kenya', lat: 0.2833, lng: 35.5 },
+  { n: 'Kabarnet', c: 'Kenya', lat: 0.4919, lng: 35.605 },
+  { n: 'Kapenguria', c: 'Kenya', lat: 1.2333, lng: 35.1167 },
+  { n: 'Lodwar', c: 'Kenya', lat: 3.1194, lng: 35.6006 },
+  { n: 'Kakuma', c: 'Kenya', lat: 3.7167, lng: 34.85 },
+  { n: 'Maralal', c: 'Kenya', lat: 1.0917, lng: 36.7 },
+  { n: 'Marsabit', c: 'Kenya', lat: 2.3333, lng: 37.9833 },
+  { n: 'Moyale', c: 'Kenya', lat: 3.5269, lng: 39.0567 },
+  { n: 'Wajir', c: 'Kenya', lat: 1.7497, lng: 40.0575 },
+  { n: 'Mandera', c: 'Kenya', lat: 3.9366, lng: 41.8669 },
+  { n: 'Wote', c: 'Kenya', lat: -1.5667, lng: 37.6333 },
+  { n: 'Athi River', c: 'Kenya', lat: -1.4557, lng: 36.977 },
+  { n: 'Mlolongo', c: 'Kenya', lat: -1.4033, lng: 36.9492 },
+  { n: 'Kitengela', c: 'Kenya', lat: -1.4786, lng: 36.9603 },
+  { n: 'Ngong', c: 'Kenya', lat: -1.3667, lng: 36.6667 },
+  { n: 'Kajiado', c: 'Kenya', lat: -1.85, lng: 36.7833 },
+  { n: 'Diani', c: 'Kenya', lat: -4.28, lng: 39.59 },
+  { n: 'Watamu', c: 'Kenya', lat: -3.3267, lng: 40.0 },
+  { n: 'Lamu', c: 'Kenya', lat: -2.2667, lng: 40.9 },
+  { n: 'Hola', c: 'Kenya', lat: -1.4833, lng: 40.0333 },
+  { n: 'Chuka', c: 'Kenya', lat: -0.3333, lng: 37.65 },
+  { n: 'Kerugoya', c: 'Kenya', lat: -0.5, lng: 37.2833 },
+  { n: "Murang'a", c: 'Kenya', lat: -0.7167, lng: 37.15 },
+  { n: 'Ol Kalou', c: 'Kenya', lat: -0.1833, lng: 36.3833 },
+  { n: 'Mumias', c: 'Kenya', lat: 0.3333, lng: 34.4833 },
+  { n: 'Kilgoris', c: 'Kenya', lat: -1.0, lng: 35.4333 },
   { n: 'Kampala', c: 'Uganda', lat: 0.3476, lng: 32.5825 },
   { n: 'Dar es Salaam', c: 'Tanzania', lat: -6.7924, lng: 39.2083 },
   { n: 'Dodoma', c: 'Tanzania', lat: -6.1630, lng: 35.7516 },
@@ -429,4 +479,92 @@ function regionsOf(country) {
   if (REGIONS[country] && REGIONS[country].length) return REGIONS[country];
   const fallback = CITIES.filter(c => c.c === country).map(c => c.n);
   return [...new Set(fallback)];
+}
+
+// ============ county inference — the form never ASKS for the county ============
+// The lister types the town (or pins the map); Peankey works out the county
+// itself, so the county chips on the home page (Laikipia, Nakuru, …) always
+// find the plots. Town names are well-known facts; values here MUST match the
+// REGIONS['Kenya'] spellings above character-for-character.
+const KE_TOWN_COUNTY = {
+  // Nairobi
+  'nairobi': 'Nairobi',
+  // Kiambu
+  'kiambu': 'Kiambu', 'thika': 'Kiambu', 'ruiru': 'Kiambu', 'kikuyu': 'Kiambu',
+  'limuru': 'Kiambu', 'juja': 'Kiambu',
+  // Laikipia
+  'nanyuki': 'Laikipia', 'nyahururu': 'Laikipia', 'rumuruti': 'Laikipia',
+  // Nakuru
+  'nakuru': 'Nakuru', 'naivasha': 'Nakuru', 'gilgil': 'Nakuru', 'molo': 'Nakuru',
+  'njoro': 'Nakuru', 'elburgon': 'Nakuru',
+  // Nyeri
+  'nyeri': 'Nyeri', 'karatina': 'Nyeri', 'naro moru': 'Nyeri', 'othaya': 'Nyeri',
+  'mukurweini': 'Nyeri',
+  // Meru
+  'meru': 'Meru', 'maua': 'Meru', 'nkubu': 'Meru', 'timau': 'Meru',
+  // Central & eastern highlands
+  'embu': 'Embu', 'runyenjes': 'Embu', 'chuka': 'Tharaka-Nithi', 'chogoria': 'Tharaka-Nithi',
+  'kerugoya': 'Kirinyaga', 'sagana': 'Kirinyaga', 'muranga': 'Murang\'a',
+  'murang\'a': 'Murang\'a', 'kenol': 'Murang\'a', 'maragua': 'Murang\'a',
+  'ol kalou': 'Nyandarua', 'ndaragwa': 'Nyandarua',
+  // Rift
+  'eldoret': 'Uasin Gishu', 'turbo': 'Uasin Gishu', 'iten': 'Elgeyo-Marakwet',
+  'kapsowar': 'Elgeyo-Marakwet', 'kapsabet': 'Nandi', 'kitale': 'Trans Nzoia',
+  'kapenguria': 'West Pokot', 'chepareria': 'West Pokot', 'kabarnet': 'Baringo',
+  'marigat': 'Baringo', 'eldama ravine': 'Baringo', 'kajiado': 'Kajiado',
+  'kitengela': 'Kajiado', 'ngong': 'Kajiado', 'ongata rongai': 'Kajiado',
+  'namanga': 'Kajiado', 'loitokitok': 'Kajiado', 'narok': 'Narok',
+  'kilgoris': 'Narok', 'kericho': 'Kericho', 'litein': 'Kericho', 'bomet': 'Bomet',
+  'sotik': 'Bomet',
+  // Nyanza & western
+  'kisumu': 'Kisumu', 'ahero': 'Kisumu', 'maseno': 'Kisumu', 'kisii': 'Kisii',
+  'nyamira': 'Nyamira', 'keroka': 'Nyamira', 'homa bay': 'Homa Bay',
+  'kendu bay': 'Homa Bay', 'mbita': 'Homa Bay', 'migori': 'Migori',
+  'kehancha': 'Migori', 'siaya': 'Siaya', 'yala': 'Siaya', 'ugunja': 'Siaya',
+  'kakamega': 'Kakamega', 'mumias': 'Kakamega', 'malava': 'Kakamega',
+  'bungoma': 'Bungoma', 'webuye': 'Bungoma', 'busia': 'Busia', 'malaba': 'Busia',
+  // Coast
+  'mombasa': 'Mombasa', 'kilifi': 'Kilifi', 'malindi': 'Kilifi', 'watamu': 'Kilifi',
+  'mariakani': 'Kilifi', 'kwale': 'Kwale', 'diani': 'Kwale', 'ukunda': 'Kwale',
+  'msambweni': 'Kwale', 'lamu': 'Lamu', 'mpeketoni': 'Lamu',
+  'voi': 'Taita Taveta', 'wundanyi': 'Taita Taveta', 'taveta': 'Taita Taveta',
+  // Eastern & north
+  'machakos': 'Machakos', 'athi river': 'Machakos', 'mlolongo': 'Machakos',
+  'kangundo': 'Machakos', 'tala': 'Machakos', 'matuu': 'Machakos',
+  'wote': 'Makueni', 'sultan hamud': 'Makueni', 'mtito andei': 'Makueni',
+  'kitui': 'Kitui', 'mwingi': 'Kitui', 'garissa': 'Garissa', 'dadaab': 'Garissa',
+  'isiolo': 'Isiolo', 'merti': 'Isiolo', 'marsabit': 'Marsabit', 'moyale': 'Marsabit',
+  'laisamis': 'Marsabit', 'maralal': 'Samburu', 'wamba': 'Samburu',
+  'lodwar': 'Turkana', 'kakuma': 'Turkana', 'wajir': 'Wajir', 'habaswein': 'Wajir',
+  'mandera': 'Mandera', 'hola': 'Tana River', 'garsen': 'Tana River',
+};
+// lowercase + drop punctuation, so "Murang'a", "muranga" and "MURANG’A" all hit
+const normTown = s => String(s || '').toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
+
+// county for a typed town name — exact KE map, else the town may BE the county
+// name itself ("Laikipia" typed as town), else '' (nothing to claim)
+function regionForTown(town, country) {
+  const n = normTown(town);
+  if (!n) return '';
+  if (country === 'Kenya' && KE_TOWN_COUNTY[n]) return KE_TOWN_COUNTY[n];
+  const regs = REGIONS[country] || [];
+  const hit = regs.find(r => normTown(r) === n);
+  return hit || '';
+}
+
+// county for a map pin — nearest known town of THAT country within ~50 km gives
+// the county; rural pins far from any known town return '' (the town name still
+// finds the listing, and the server retries with the town → county map)
+function regionForPoint(lat, lng, country) {
+  if (typeof lat !== 'number' || typeof lng !== 'number') return '';
+  let best = null, bd = Infinity;
+  for (const c of CITIES) {
+    if (c.c !== country) continue;
+    const dx = (c.lng - lng) * Math.cos(lat * Math.PI / 180) * 111320;
+    const dy = (c.lat - lat) * 110540;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (d < bd) { bd = d; best = c; }
+  }
+  if (!best || bd > 50000) return '';
+  return regionForTown(best.n, country);
 }
