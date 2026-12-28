@@ -211,3 +211,15 @@ The Google Maps paste step rejected links with "That link has no pin in it…" (
 ### 10.4 Browser e2e (local dev, 390px, full land wizard)
 - Register land seller → wizard step 1 → pasted a PLAIN copied Google Maps place URL (`/maps/place/Nanyuki,+Kenya`, zero coordinates) → **"Link saved — buyers will see a View on Google Maps button on your listing"** + dashed open-card preview; a non-Google link (bing) still gets the honest refusal toast; typed county (Other → Laikipia) intact; rent `1500000` renders as **1,500,000** live; photo → publish → detail page shows the dashed "Open in Google Maps" card with href = the pasted link; **zero console errors**; e2e listing self-deleted (no test rows). Screenshots: gm-e2e-link-saved.png / gm-e2e-detail.png.
 - Prod read-only smoke: home renders (PEANKEY brand), listing 66 detail shows the coordinates map card, meta verification tag in served DOM — 0 console errors.
+
+## 11 — Post-cutoff full check battery (2026-12-28, later run)
+
+Context: the previous session was cut off after the round-4 commit; the owner asked to "run the checks". All suites re-run from scratch against the deployed build (no code changes needed — the commit was already live).
+
+- **Deploy state**: local HEAD = origin/main = `c8076a7`; production serves the round-4 build (meta tag in served HTML, sw v10, `mapUrl` flow present in served views-create.js).
+- **Live regression on production** (`peankey-live-test.mjs`): **69/69 PASS**, suite self-cleaned its 5 listings (0 QA rows left; the 3 remaining live rows — dubs / depo / cjown — are the owner's own posts and were left untouched).
+- **White-hat on fresh local D1** (repo suite, port 8799): **103/103 PASS**. Transaction chain (fresh D1, port 8794): **33/33 PASS**. mapUrl probe: **14/14 PASS**.
+- **Browser e2e re-run (local dev, 390px, land wizard)**: seller registered → step 1 pasted a coords place URL → parsed to a real pin (lat/lng stored, map card + Directions on detail); edit flow → pasted a NO-coords link (`maps.google.com/?q=Nanyuki+Kenya`) → "Link saved" → **stored verbatim in mapUrl**, coords correctly cleared; plot answers (water/elec/road + fenced/gated) saved and rendered on the detail page; price commas live (2500000 → 2,500,000); publish + edit-save verified via server log (POST/PUT 200); e2e listing deleted afterwards.
+- **Browser smoke on production**: Kenya home = 48 county chips instant (no spinner), nearby→country→boosted→newest sections, real listing detail renders with chat/call CTAs, **0 console errors**, 0 page errors.
+- **Known limitation (not a bug)**: the live suite leaves its throwaway accounts behind (no self-delete endpoint exists; deletion is admin-only). They own no listings and are invisible to visitors; purging them needs one pass of the owner admin's Users tab.
+- Note for future runs: run the three local suites against SEPARATE fresh dev servers (one suite exhausts the register rate limit for the next on the same instance).

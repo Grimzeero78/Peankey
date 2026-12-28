@@ -80,7 +80,7 @@
   PASS allowance burned → Kenya boost waits for admin confirm (pending)
   PASS Kenya browse returns boosted land on top
   PASS seeker cannot boost
-  PASS admin boosting someone else’s listing blocked
+  PASS admin boosting someone else's listing blocked
 
 == 9. SEARCH + KIND FILTER (houses vs land) ==
   PASS q search matches town name
@@ -89,11 +89,11 @@
   PASS unknown town → empty result (no error)
 
 == 10. IDOR (insecure direct object references) ==
-  PASS landlord cannot edit seller’s land listing
-  PASS cannot toggle someone else’s land listing
-  PASS cannot boost someone else’s land listing
-  PASS cannot delete someone else’s land listing
-  PASS cannot hide someone else’s land listing
+  PASS landlord cannot edit seller's land listing
+  PASS cannot toggle someone else's land listing
+  PASS cannot boost someone else's land listing
+  PASS cannot delete someone else's land listing
+  PASS cannot hide someone else's land listing
   PASS seeker cannot edit any listing
 
 == 11. CHAT (privacy + moderation safety) ==
@@ -142,7 +142,16 @@
   103 passed, 0 failed
 ========================
 
-== 11. MAPURL PROBE (local, fresh D1) ==
-  14 passed, 0 failed — plain place URL stored verbatim; evil/javascript links stripped; coords listing keeps pin; cards carry mapUrl; probe rows self-deleted
-== 12. GM E2E (local dev, browser) ==
-  PASS plain place URL accepted -> Link saved + card; PASS bing refused; PASS rent comma 1,500,000; PASS publish; PASS detail Open-in-Google-Maps card href=pasted link; 0 console errors; no test rows left
+== POST-CUTOFF BATTERY (2026-12-28, build c8076a7) ==
+  PASS live regression on production: 69/69 (suite self-cleaned 5 listings; owner rows dubs/depo/cjown untouched)
+  PASS whitehat fresh local D1: 103/103
+  PASS txn chain fresh local D1: 33/33
+  PASS mapUrl probe fresh local D1: 14/14
+  PASS e2e coords place URL → real pin → map card + Directions on detail
+  PASS e2e no-coords link "Link saved" → mapUrl stored verbatim, coords cleared
+  PASS e2e plot answers water/elec/road + fenced/gated saved and rendered on detail
+  PASS e2e price commas live: 2500000 → 2,500,000 / 15000000 → 15,000,000
+  PASS publish + edit-save confirmed via server log (POST/PUT 200)
+  PASS prod smoke: 48 Kenya chips instant (no spinner), sections ordered, listing 66 detail fine
+  PASS prod: meta verification tag in served HTML, sw v10, mapUrl JS live
+  PASS prod: 0 console errors, 0 page errors
