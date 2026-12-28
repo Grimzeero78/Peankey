@@ -207,3 +207,7 @@ The Google Maps paste step rejected links with "That link has no pin in it…" (
 - White-hat suite on fresh local D1: **103/103 PASS**. Transaction chain: **33/33 PASS**. New mapUrl probe suite: **14/14 PASS** (plain place URL stored verbatim, lat/lng stay null, public card carries mapUrl, coords listing keeps pin, evil-domain stripped to '', javascript: stripped on PUT, probe rows self-deleted).
 - node --check on all six touched files. gmresolve untouched (SSRF guard intact — it only ever fetches Google hosts).
 - Prod verified read-only after deploy (owner's no-test-users rule): meta tag in served HTML, gm_saved/isGmUrl/mapUrl grep in served JS, v10 SW, schema migration implicitly verified by posting-free API checks.
+
+### 10.4 Browser e2e (local dev, 390px, full land wizard)
+- Register land seller → wizard step 1 → pasted a PLAIN copied Google Maps place URL (`/maps/place/Nanyuki,+Kenya`, zero coordinates) → **"Link saved — buyers will see a View on Google Maps button on your listing"** + dashed open-card preview; a non-Google link (bing) still gets the honest refusal toast; typed county (Other → Laikipia) intact; rent `1500000` renders as **1,500,000** live; photo → publish → detail page shows the dashed "Open in Google Maps" card with href = the pasted link; **zero console errors**; e2e listing self-deleted (no test rows). Screenshots: gm-e2e-link-saved.png / gm-e2e-detail.png.
+- Prod read-only smoke: home renders (PEANKEY brand), listing 66 detail shows the coordinates map card, meta verification tag in served DOM — 0 console errors.
